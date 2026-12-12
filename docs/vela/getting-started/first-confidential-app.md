@@ -28,7 +28,7 @@ The app's WASM operations are `deposit`, `privatetransfer`, `withdraw`, and `dea
 
 ## Step 1: Download the Artifacts
 
-Go to the [`vela-nova` v0.2.0 release page](https://github.com/HorizenOfficial/vela-nova/releases/tag/v0.2.0) and download three files:
+Use the Nova release that matches your [Starter Kit](https://github.com/HorizenOfficial/vela-starterkit/blob/main/dockerfiles/README.md) images. For Vela v0.3.0, download these three files from [`vela-nova` v0.3.0](https://github.com/HorizenOfficial/vela-nova/releases/tag/v0.3.0):
 
 - `payment_app.wasm` — the compiled WASM module you'll deploy into the TEE
 - `novaw-linux` — the CLI wallet for interacting with the app
@@ -62,7 +62,13 @@ Copy the wallet config template:
 cp wallet.conf.template wallet.conf
 ```
 
-Open `wallet.conf` and set the following values to connect to your local environment. The URLs differ depending on your OS:
+Contract addresses can change between releases. From `vela-starterkit/dockerfiles`, read the addresses that the running Manager uses:
+
+```bash
+docker compose exec -T manager grep -E '^CHAIN_(PROCESSOR|TEEAUTHENTICATOR)_ADDRESS=' /deploy-data/deployed_addresses.env
+```
+
+In `wallet.conf`, set `ProcessorAddress` to the value of `CHAIN_PROCESSOR_ADDRESS` and `TeeAuthenticatorAddress` to the value of `CHAIN_TEEAUTHENTICATOR_ADDRESS`. Then set the URLs based on where you run the wallet:
 
 <Tabs>
 <TabItem value="docker" label="Docker (Mac / Windows)">
@@ -71,8 +77,6 @@ When `novaw-linux` runs inside Docker, `localhost` resolves to the container its
 
 ```ini
 rpcUrl=http://host.docker.internal:8545
-ProcessorAddress=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
-TeeAuthenticatorAddress=0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0
 AuthorityServiceURL=http://host.docker.internal:8081
 SubgraphURL=http://host.docker.internal:8000/subgraphs/name/hcce
 ```
@@ -82,17 +86,12 @@ SubgraphURL=http://host.docker.internal:8000/subgraphs/name/hcce
 
 ```ini
 rpcUrl=http://localhost:8545
-ProcessorAddress=0xDc64a140Aa3E981100a9becA4E685f962f0cF6C9
-TeeAuthenticatorAddress=0x9fE46736679d2D9a65F0992F2272dE9f3c7fa6e0
 AuthorityServiceURL=http://localhost:8081
 SubgraphURL=http://localhost:8000/subgraphs/name/hcce
 ```
 
 </TabItem>
 </Tabs>
-
-These are the deterministic contract addresses deployed by the local `deployer` service. They will be the same on every fresh environment.
-
 
 ## Step 3: Set Your Keys
 
