@@ -305,9 +305,9 @@ The secp256k1 key in `wallet.conf` is not an Anvil pre-funded account. Switch to
 
 ## ERC-20 Tokens
 
-The payment app supports any ERC-20 token that was allowlisted when the app was deployed. ETH is always available. Adding ERC-20 support is a three-step setup.
+ETH is always available. An ERC-20 deposit requires the token to be allowed by both the payment app and the processor. Before you start, check that `isAllowedToken(tokenAddress)` returns `true` on the `TokenAllowlist` contract returned by `ProcessorEndpoint.tokenAllowlist()`.
 
-> **Note:** The local Anvil environment does not include any pre-deployed ERC-20 tokens. To test ERC-20 support locally, deploy a mock token contract first and use its address below. The steps and token address shown here are illustrative for a real network deployment.
+> **Local Anvil:** The Starter Kit does not predeploy ERC-20 tokens. For this example, deploy a mock token with six decimals and fund the depositing account with at least 100 test tokens. The local allowlist administrator must call `addAllowedToken(tokenAddress)` on the processor's `TokenAllowlist`. The wallet's `--allowed-tokens` flag only configures the payment app.
 
 **1. Register the token in `wallet.conf`:**
 
@@ -318,7 +318,7 @@ token.USDC.decimals=6
 
 **2. Deploy with the `--allowed-tokens` flag:**
 
-Use the `USDC` symbol registered in step 1. To include other tokens by symbol, register each one in `wallet.conf` first.
+Use the `USDC` symbol registered in step 1. Both `--allowed-tokens` and `--token` accept a registered symbol or its contract address. Even when using an address, each participating wallet needs the token's address and decimals in `wallet.conf`.
 
 ```bash
 ./novaw-linux deployapp \
@@ -329,7 +329,7 @@ Use the `USDC` symbol registered in step 1. To include other tokens by symbol, r
 
 **3. Approve, then deposit:**
 
-Before depositing an ERC-20 token for the first time, approve the `ProcessorEndpoint` contract to spend your tokens. The CLI will print a reminder if you skip this.
+Before each deposit, check the token allowance for `ProcessorEndpoint` as the spender. If it is insufficient, use the token contract's `approve` function from the depositing account. For 100 USDC with six decimals, the required allowance is `100000000` base units. The wallet command takes the amount in USDC.
 
 ```bash
 # After approving on-chain, deposit as normal with --token
@@ -344,12 +344,9 @@ Private transfers and withdrawals work the same way as ETH, just pass `--token`:
 ./novaw-linux claimpendingpayments --token USDC
 ```
 
-All `--token` flags accept either a symbol registered in `wallet.conf` or a raw ERC-20 contract address.
-
-
 ## Invoice IDs
 
-Private transfers support an optional `--invoice-id` flag (max 100 characters):
+Private transfers support an optional `--invoice-id` flag. The limit is 100 UTF-8 bytes. For example, 100 ASCII letters fit, while some characters take more than one byte.
 
 ```bash
 ./novaw-linux privatetransfer \
