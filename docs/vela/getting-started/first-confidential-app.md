@@ -318,10 +318,12 @@ token.USDC.decimals=6
 
 **2. Deploy with the `--allowed-tokens` flag:**
 
+Use the `USDC` symbol registered in step 1. To include other tokens by symbol, register each one in `wallet.conf` first.
+
 ```bash
 ./novaw-linux deployapp \
   --wasm ./payment_app.wasm \
-  --allowed-tokens USDC,DAI \
+  --allowed-tokens USDC \
   --max-value-fee "100 wei"
 ```
 
