@@ -115,7 +115,7 @@ keySecp256k1=ac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80
 
 ### P-521 key
 
-Generate a fresh key pair:
+Run `generatekeys` to print two new private keys, labeled `P521` and `secp`. Do not share either value.
 
 <Tabs>
 <TabItem value="docker" label="Docker (Mac / Windows)">
@@ -139,7 +139,7 @@ cd <your-wallet-folder>
 </TabItem>
 </Tabs>
 
-Copy the printed `P521` value into `wallet.conf`:
+For this walkthrough, copy only the `P521` value into `wallet.conf`. Leave `keySecp256k1` set to the Anvil Account #0 key from the previous step.
 
 ```ini
 keyP521=<generated-p521-key>
@@ -371,11 +371,11 @@ docker run --rm --platform linux/amd64 -v $(pwd):/wallet -w /wallet \
 
 | Command | Description |
 |---|---|
-| `generatekeys` | Generate a P-521 key pair |
+| `generatekeys` | Generate and print P-521 and secp256k1 private keys |
 | `deployapp` | Deploy a WASM application into the TEE |
 | `registeruser` | Register your P-521 public key on-chain |
 | `getaddress` | Print your EVM address |
-| `listpubkeys` | List registered public keys for an address |
+| `listpubkeys` | Show the public keys derived from the private keys in `wallet.conf` |
 | `getpublicbalance` | Query your on-chain (public) token balance |
 | `deposit -a "1 ETH"` | Deposit ETH or ERC-20 tokens into your private TEE account |
 | `getprivatebalance` | Query your encrypted TEE balance |
