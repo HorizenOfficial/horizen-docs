@@ -114,18 +114,6 @@
   border-radius: 4px;
 }
 
-.copySuccess {
-  color: var(--ifm-color-primary);
+.copyStatus {
   font-weight: 600;
-}
-
-.copyError {
-  color: var(--ifm-color-danger, #e74c3c);
-}
-
-@media (max-width: 996px) {
-  .menu {
-    right: auto;
-    left: 0;
-  }
 }

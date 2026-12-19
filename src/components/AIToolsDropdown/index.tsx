@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
-import { useLocation } from '@docusaurus/router';
+import { useActiveDocContext, useDocsVersion } from '@docusaurus/plugin-content-docs/client';
 import useDocusaurusContext from '@docusaurus/useDocusaurusContext';
 import { buildAIToolUrl } from '@site/src/utils/buildAIToolUrl';
 import styles from './styles.module.css';
@@ -51,38 +51,66 @@ async function copyToClipboard(text: string): Promise<void> {
   el.value = text;
   el.style.cssText = 'position:fixed;top:-9999px;left:-9999px;opacity:0';
   document.body.appendChild(el);
-  el.focus();
-  el.select();
-  const ok = document.execCommand('copy');
-  document.body.removeChild(el);
-  if (!ok) throw new Error('execCommand copy failed');
+  try {
+    el.focus();
+    el.select();
+    if (!document.execCommand('copy')) throw new Error('execCommand copy failed');
+  } finally {
+    el.remove();
+  }
 }
 
 export default function AIToolsDropdown(): ReactNode {
+  // Generated category pages also render breadcrumbs but have no Markdown file.
+  const { docs, pluginId } = useDocsVersion();
+  const { activeDoc } = useActiveDocContext(pluginId);
+  if (!activeDoc || !docs[activeDoc.id]) return null;
+  return <PageTools key={activeDoc.path} path={activeDoc.path} />;
+}
+
+function PageTools({ path }: { path: string }): ReactNode {
   const { siteConfig } = useDocusaurusContext();
-  const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const [copyState, setCopyState] = useState<CopyState>('idle');
   const [markdown, setMarkdown] = useState<string>('');
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const pending = useRef<Promise<string> | null>(null);
 
-  const cleanPath = pathname.replace(/\/$/, '');
+  const cleanPath = path.replace(/\/$/, '');
+  const mdPath = cleanPath + '.md';
   const pageUrl = siteConfig.url + cleanPath;
-  const mdUrl = pageUrl + '.md';
+  const mdUrl = siteConfig.url + mdPath;
+  // The per-page plugin only emits Markdown during postBuild.
+  const markdownSource = process.env.NODE_ENV === 'development' ? mdUrl : mdPath;
 
   const close = useCallback(() => setOpen(false), []);
 
-  useEffect(() => {
-    if (!open || markdown) return;
-    fetch(mdUrl)
-      .then((r) => (r.ok ? r.text() : ''))
-      .then((text) => setMarkdown(text))
-      .catch(() => setMarkdown(''));
-  }, [open, mdUrl, markdown]);
+  // Opening the menu and immediately clicking Copy should share one request.
+  const loadMarkdown = useCallback(() => {
+    if (!pending.current) {
+      pending.current = fetch(markdownSource)
+        .then(async (response) => {
+          if (!response.ok || response.headers.get('content-type')?.includes('text/html')) {
+            return '';
+          }
+          const text = await response.text();
+          return text.trim() ? text : '';
+        })
+        .catch(() => '')
+        .finally(() => { pending.current = null; });
+    }
+    return pending.current;
+  }, [markdownSource]);
 
   useEffect(() => {
-    setMarkdown('');
-  }, [pathname]);
+    if (open && !markdown) void loadMarkdown().then(setMarkdown);
+  }, [open, markdown, loadMarkdown]);
+
+  useEffect(() => {
+    if (copyState === 'idle') return;
+    const timer = setTimeout(() => setCopyState('idle'), 2000);
+    return () => clearTimeout(timer);
+  }, [copyState]);
 
   useEffect(() => {
     if (!open) return;
@@ -102,33 +130,34 @@ export default function AIToolsDropdown(): ReactNode {
 
   async function handleCopy() {
     try {
-      const text = markdown || await fetch(mdUrl).then((r) => {
-        if (!r.ok) throw new Error(`HTTP ${r.status}`);
-        return r.text();
-      });
+      const text = markdown || await loadMarkdown();
+      if (!text) throw new Error('Markdown unavailable');
       await copyToClipboard(text);
       setCopyState('copied');
     } catch {
       setCopyState('error');
-    } finally {
-      setTimeout(() => setCopyState('idle'), 2000);
     }
     close();
   }
-
-  const copyLabel =
-    copyState === 'copied' ? '✓ Copied!' : copyState === 'error' ? 'Failed' : 'Copy page';
 
   return (
     <div className={styles.wrapper} ref={wrapperRef}>
       <button
         type="button"
         className={styles.trigger}
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => {
+          setCopyState('idle');
+          setOpen((v) => !v);
+        }}
         aria-haspopup="true"
         aria-expanded={open}
       >
-        Open in AI tools
+        <span
+          aria-live="polite"
+          className={copyState === 'idle' ? undefined : styles.copyStatus}
+        >
+          {copyState === 'copied' ? 'Copied!' : copyState === 'error' ? 'Could not copy' : 'Open in AI tools'}
+        </span>
         <span className={`${styles.chevron} ${open ? styles.chevronOpen : ''}`} aria-hidden="true">
           ▾
         </span>
@@ -169,22 +198,22 @@ export default function AIToolsDropdown(): ReactNode {
 
           <button
             type="button"
-            className={`${styles.menuItem} ${copyState === 'copied' ? styles.copySuccess : copyState === 'error' ? styles.copyError : ''}`}
+            className={styles.menuItem}
             role="menuitem"
             onClick={handleCopy}
           >
             <ClipboardIcon />
             <span className={styles.menuItemText}>
-              <span>{copyLabel}</span>
-              <span className={styles.menuItemSub}>View this page as a plain text</span>
+              <span>Copy page</span>
+              <span className={styles.menuItemSub}>Copy this page as Markdown</span>
             </span>
           </button>
 
-          <a className={styles.menuItem} href={mdUrl} target="_blank" rel="noopener noreferrer" role="menuitem" onClick={close}>
+          <a className={styles.menuItem} href={markdownSource} target="_blank" rel="noopener noreferrer" role="menuitem" onClick={close}>
             <MarkdownIcon />
             <span className={styles.menuItemText}>
-              <span>View as markdown</span>
-              <span className={styles.menuItemSub}>View this page as a plain text</span>
+              <span>View as Markdown</span>
+              <span className={styles.menuItemSub}>Open the source in a new tab</span>
             </span>
           </a>
         </div>
