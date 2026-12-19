@@ -17,6 +17,8 @@ No other local tooling is required to run the environment. You only need a langu
 
 ## Setup
 
+If you are upgrading an existing stack, read [Data Persistence and Volume Management](#data-persistence-and-volume-management) first. Changing the image tag alone can leave the old contracts on the local chain.
+
 **1. Clone the starter kit**
 
 ```bash
@@ -98,19 +100,21 @@ docker compose down && docker compose up
 ```
 The deployer detects existing contracts and skips redeployment.
 
-**Full reset (start from scratch):**
+**Full reset or Vela version upgrade**
+
+When switching Vela versions, the [Starter Kit](https://github.com/HorizenOfficial/vela-starterkit/blob/main/dockerfiles/README.md) recommends a fresh deployment. Otherwise the deployer can detect the previous contracts and skip deployment.
+
+:::danger Local data loss
+A full reset deletes the selected project's volumes, including chain history, deployed addresses, application state, reports and logs. Back up any data you need first. For a normal restart, use the commands above.
+:::
+
+Run the reset from `vela-starterkit/dockerfiles`. Check the project name with `docker compose ls --all`. If you started the stack with a [custom project name](https://docs.docker.com/compose/how-tos/project-name/), use the same name for both commands, for example `docker compose -p myproject` in place of `docker compose`.
+
 ```bash
-docker compose down
-docker volume rm \
-  dockerfiles_vela-skit-chain-data \
-  dockerfiles_vela-skit-deploy-data \
-  dockerfiles_vela-skit-manager-data \
-  dockerfiles_vela-skit-shared-data \
-  dockerfiles_vela-skit-manager-reports \
-  dockerfiles_vela-skit-subgraph-postgres \
-  dockerfiles_vela-skit-subgraph-ipfs
-docker compose up
+docker compose down --volumes && docker compose up
 ```
+
+After a reset, read the new contract addresses and deploy your application again. Update any wallet configuration that still points to the old deployment.
 
 **If you modify contracts,** rebuild the deployer image and delete both the chain and deploy volumes before restarting.
 
@@ -120,14 +124,13 @@ docker compose up
 
 This happens when the `manager` and `authorityservice` containers are not sharing a named volume, so the Manager cannot find the uploaded WASM artifact. This is usually caused by the `vela-skit-shared-data` volume not being declared correctly in your `docker-compose.yml`.
 
-Fix: verify that `vela-skit-shared-data` is declared as a named volume in the `volumes:` section at the bottom of `docker-compose.yml`, and that both `manager` and `authorityservice` mount it at `/shared-data`. Then force-recreate both containers:
+Verify that `vela-skit-shared-data` is declared in the top-level `volumes:` section of `docker-compose.yml` and that both `manager` and `authorityservice` mount it at `/shared-data`. After correcting the mounts, recreate both containers from `vela-starterkit/dockerfiles`.
 
 ```bash
-cd <repo-root>/dockerfiles
 docker compose up -d --force-recreate manager authorityservice
 ```
 
-Retry the `deployapp` command after both containers are healthy.
+Retry `deployapp` once both containers are running and the Manager has completed its handshake with the Executor.
 
 **Stack starts but no requests are processed**
 
