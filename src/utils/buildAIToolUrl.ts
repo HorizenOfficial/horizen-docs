@@ -19,7 +19,7 @@ export function buildAIToolUrl(tool: AITool, pageUrl: string, markdown: string, 
   const inlineEncoded = encodeURIComponent(inlinePrompt);
 
   const prompt =
-    inlineEncoded.length <= MAX_ENCODED_LENGTH
+    markdown.trim() && inlineEncoded.length <= MAX_ENCODED_LENGTH
       ? inlinePrompt
       : `Help me with the following documentation page: ${pageUrl}\nThe full markdown is at ${mdUrl}.`;
 

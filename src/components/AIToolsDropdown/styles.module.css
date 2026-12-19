@@ -122,10 +122,3 @@
 .copyError {
   color: var(--ifm-color-danger, #e74c3c);
 }
-
-@media (max-width: 996px) {
-  .menu {
-    right: auto;
-    left: 0;
-  }
-}
