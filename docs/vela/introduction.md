@@ -41,7 +41,6 @@ Applications on Vela are WebAssembly (WASM) modules compiled from Go code using 
 | Export | When called |
 |---|---|
 | `deploy` | Once, when the application is first deployed — receives constructor parameters and returns initial state |
-| `load_module` | Whenever the Executor needs the module and it is not in its in-memory cache (after a restart or LRU eviction). Receives only `appId` and must return a `LoadModuleResult` with an empty `Error` — a non-empty `Error` aborts the load. Any returned state is ignored. |
 | `deposit` | When a request includes a token or ETH deposit — credits the user's in-app account |
 | `process_request` | For every standard (`PROCESS`) or audit (`DEANONYMIZATION`) request |
 | `trusted_request` | For requests triggered automatically by an external trigger contract (advanced, optional) |
@@ -51,11 +50,11 @@ Your application never handles encryption directly. The Executor decrypts incomi
 Fees are set by the application. There is currently no automatic metering — the developer assigns the fuel cost of each operation, and it should be proportional to the complexity of the work that operation performs.
 
 :::note
-The Executor passes the application's real `appId` to `load_module`, `deploy`, `deposit`, `process_request`, and `trusted_request`. The reference apps ignore it in `deposit` and `process_request` and keep their identity in state instead; your app may do the same.
+The Executor passes the application's `appId` to each of these functions. Each call runs in a fresh instance. Return persistent data in the application state. See [WASM Application Development](./reference/wasm-development.md) for the full list of exports.
 :::
 
 ## Current Status
 
-Vela is at v0.2.0 and open for builders to experiment with. Run it locally via Docker with a software-emulated TEE (no AWS account required), or build against live network conditions — Vela is live (gated / early access) on Base Sepolia. For details on getting started, see the [Getting Started](/vela/getting-started/prerequisites) section.
+Run Vela locally via Docker with a software-emulated TEE (no AWS account required), or build against live network conditions — Vela is live (gated / early access) on Base Sepolia. For details on getting started, see the [Getting Started](/vela/getting-started/prerequisites) section.
 
 → [Vela website](https://vela.horizenlabs.io/)
