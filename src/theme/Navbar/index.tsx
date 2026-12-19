@@ -1,6 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect } from 'react';
 import Link from '@docusaurus/Link';
 import { useThemeConfig, useColorMode } from '@docusaurus/theme-common';
+import {
+  useLockBodyScroll,
+  useNavbarMobileSidebar,
+  useNavbarSecondaryMenu,
+} from '@docusaurus/theme-common/internal';
 import useBaseUrl from '@docusaurus/useBaseUrl';
 import NavbarItem from '@theme/NavbarItem';
 import SearchBar from '@theme/SearchBar';
@@ -99,7 +104,9 @@ function HamburgerIcon() {
 
 export default function Navbar(): JSX.Element {
   const { navbar } = useThemeConfig();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const { shown: mobileOpen, toggle: toggleMobile } = useNavbarMobileSidebar();
+  const { content: sidebar } = useNavbarSecondaryMenu();
+  useLockBodyScroll(mobileOpen);
 
   const logo = navbar.logo as any;
   const logoSrc = useBaseUrl(logo?.src);
@@ -109,16 +116,11 @@ export default function Navbar(): JSX.Element {
   );
 
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
-  }, [mobileOpen]);
-
-  useEffect(() => {
     if (!mobileOpen) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setMobileOpen(false); };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') toggleMobile(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [mobileOpen]);
+  }, [mobileOpen, toggleMobile]);
 
   const brand = (onClick?: () => void) => (
     <Link to="/" className={styles.brand} aria-label="Horizen home" onClick={onClick}>
@@ -166,7 +168,7 @@ export default function Navbar(): JSX.Element {
             <button
               className={styles.mobileToggle}
               type="button"
-              onClick={() => setMobileOpen(true)}
+              onClick={toggleMobile}
               aria-label="Open menu"
               aria-expanded={mobileOpen}
             >
@@ -196,11 +198,11 @@ export default function Navbar(): JSX.Element {
           aria-label="Navigation menu"
         >
           <div className={styles.mobileDrawerHeader}>
-            {brand(() => setMobileOpen(false))}
+            {brand(toggleMobile)}
             <button
               className={styles.mobileCloseBtn}
               type="button"
-              onClick={() => setMobileOpen(false)}
+              onClick={toggleMobile}
               aria-label="Close menu"
             >
               <CloseIcon />
@@ -214,11 +216,12 @@ export default function Navbar(): JSX.Element {
           <nav className={styles.mobileDrawerNav} aria-label="Mobile navigation">
             <ul className={styles.mobileNavItems}>
               {navItems.map((item, i) => (
-                <li key={i} className={styles.mobileNavItemWrap} onClick={() => setMobileOpen(false)}>
+                <li key={i} className={styles.mobileNavItemWrap} onClick={toggleMobile}>
                   <NavbarItem {...item} />
                 </li>
               ))}
             </ul>
+            {sidebar && <div className="menu">{sidebar}</div>}
           </nav>
 
           <div className={styles.mobileDrawerFooter}>
