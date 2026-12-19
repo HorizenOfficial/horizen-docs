@@ -78,8 +78,13 @@ The site and all API endpoints are then available at `http://localhost:8788`.
 
 ## Build
 
+Run the same checks as the pull request workflow with Node.js 24.
+
 ```bash
+npm ci --ignore-scripts
+npm run typecheck
 npm run build
+node scripts/check-markdown.mjs
 ```
 
-Outputs to `/build`. The LLM discovery files (`/llms.txt`, `/llms-full.txt`, `/llms-ctx.txt`) are generated automatically at build time.
+The build generates `llms.txt` and `llms-full.txt` in `build/` and copies the curated `public/llms-ctx.txt` into that directory. The final check verifies that all three files and every Markdown page listed in `llms.txt` exist and contain text. It runs locally without fetching any URLs.
