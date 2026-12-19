@@ -30,21 +30,25 @@ cd vela-starterkit/dockerfiles
 cp .env.dev .env
 ```
 
-The `.env.dev` file has everything pre-configured for local use. You do not need to modify it to get started.
+The Starter Kit provides defaults for local development. To follow [Your First Confidential App](./first-confidential-app.md) with Vela v0.4.0, add this line to `.env` before starting the stack. If the setting already exists, update it in place.
+
+```ini
+VELA_IMAGE_TAG=v0.4.0
+```
+
+Check the image tags before starting any services.
+
+```bash
+docker compose config --images
+```
+
+All six `horizen/cce-*` images should end in `:v0.4.0`. If you see another tag, check whether your shell sets `VELA_IMAGE_TAG` and overrides `.env`. Graph Node, PostgreSQL and IPFS use their own versions.
 
 **3. Start the stack**
 
 ```bash
 docker compose up
 ```
-
-To run a specific version of the Vela service images, set `VELA_IMAGE_TAG` before starting:
-
-```bash
-VELA_IMAGE_TAG=v0.2.0 docker compose up
-```
-
-This applies to all Vela images (`executor`, `manager`, `authorityservice`, `chain`, `deployer`, `subgraph-deployer`). Third-party images (Graph Node, PostgreSQL, IPFS) are not affected.
 
 ## Service Startup Sequence
 
@@ -63,7 +67,7 @@ Docker Compose brings up nine services in a defined dependency chain:
 
 The `executor` is the component that runs all WASM modules and holds all encryption keys. The `manager` will not begin processing requests until the keyset handshake with the `executor` succeeds. If the stack appears to be running but no requests are being processed, check `executor` logs first.
 
-The stack is fully ready when `executor`, `manager`, and `authorityservice` are all healthy. This typically takes 30 to 60 seconds after `docker compose up`.
+In a second terminal, run `docker compose ps --all` from `vela-starterkit/dockerfiles`. Both `deployer` and `subgraph-deployer` should exit with code 0. Check that `executor`, `manager` and `authorityservice` are running. These three services have no Compose health checks. Use `docker compose logs manager` to confirm that the handshake with the Executor completed before submitting requests.
 
 ## Connecting MetaMask
 
@@ -75,7 +79,7 @@ To interact with the local chain from a browser wallet:
 | Chain ID | `31337` |
 | Currency | ETH |
 
-Anvil pre-funds a set of default accounts with 1000 ETH each. Their private keys are printed in the `chain` service logs on startup.
+Anvil pre-funds its default accounts. On a fresh Vela v0.4.0 chain, Account #0 starts with 10,000 test ETH before deployment costs. The `chain` service prints the default private keys on startup. Use these keys only on your local chain.
 
 ## Data Persistence and Volume Management
 

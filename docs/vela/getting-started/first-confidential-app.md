@@ -9,7 +9,7 @@ import TabItem from '@theme/TabItem';
 
 This guide walks you through deploying the Vela example application - a private transfer app and running your first confidential transaction. By the end you will have deposited ETH into an encrypted account inside the TEE and verified your private balance.
 
-> **Prerequisites:** Complete [Local Environment Setup](./local-environment-setup.md) and have `docker compose up` running before proceeding.
+> **Prerequisites:** Follow [Local Environment Setup](./local-environment-setup.md) with `VELA_IMAGE_TAG=v0.4.0` in the Starter Kit's `.env` file. Leave `docker compose up` running.
 
 ## What You're Deploying
 
@@ -28,24 +28,13 @@ The app's WASM operations are `deposit`, `privatetransfer`, `withdraw`, and `dea
 
 ## Step 1: Download the Artifacts
 
-Use the Nova release that matches your [Starter Kit](https://github.com/HorizenOfficial/vela-starterkit/blob/main/dockerfiles/README.md) images. For Vela v0.3.0, download these three files from [`vela-nova` v0.3.0](https://github.com/HorizenOfficial/vela-nova/releases/tag/v0.3.0):
+Vela service images and Nova artifacts are versioned separately. For Vela v0.4.0, download all three files below from [Nova v0.3.0](https://github.com/HorizenOfficial/vela-nova/releases/tag/v0.3.0).
 
 - `payment_app.wasm` — the compiled WASM module you'll deploy into the TEE
 - `novaw-linux` — the CLI wallet for interacting with the app
 - `wallet.conf.template` — the wallet configuration template
 
-Place all three files in a `wallet/` folder.
-
-Alternatively, if you prefer to clone the repository, `wallet.conf.template` is in the repo's `wallet/` folder:
-
-```bash
-git clone https://github.com/HorizenOfficial/vela-nova.git
-cp vela-nova/wallet/wallet.conf.template wallet/wallet.conf.template
-```
-
-Then download `payment_app.wasm` and `novaw-linux` from the release page and place them in the same `wallet/` folder.
-
-Make `novaw-linux` executable:
+Place all three files in a `wallet/` folder. Run the wallet commands from that folder in a Bash shell. First, make `novaw-linux` executable.
 
 ```bash
 chmod +x novaw-linux
@@ -62,7 +51,7 @@ Copy the wallet config template:
 cp wallet.conf.template wallet.conf
 ```
 
-Contract addresses can change between releases. From `vela-starterkit/dockerfiles`, read the addresses that the running Manager uses:
+Contract addresses can change between deployments. In a separate terminal, read the addresses used by the running Manager from `vela-starterkit/dockerfiles`.
 
 ```bash
 docker compose exec -T manager grep -E '^CHAIN_(PROCESSOR|TEEAUTHENTICATOR)_ADDRESS=' /deploy-data/deployed_addresses.env
@@ -73,7 +62,7 @@ In `wallet.conf`, set `ProcessorAddress` to the value of `CHAIN_PROCESSOR_ADDRES
 <Tabs>
 <TabItem value="docker" label="Docker (Mac / Windows)">
 
-When `novaw-linux` runs inside Docker, `localhost` resolves to the container itself, not your Mac. Use `host.docker.internal` to reach services on your host machine:
+When `novaw-linux` runs inside Docker, `localhost` resolves to the container itself, not your host machine. Use `host.docker.internal` to reach services on your host machine:
 
 ```ini
 rpcUrl=http://host.docker.internal:8545
@@ -99,7 +88,7 @@ You need two keys: a secp256k1 key for signing on-chain transactions, and a P-52
 
 ### secp256k1 key
 
-Use one of the Anvil default account private keys. These accounts are pre-funded with 1000 ETH on the local chain.
+Use the pre-funded Anvil Account #0 for this walkthrough. Its private key is public. Use it only on your local chain.
 
 > **Important for `deployapp`:** The account must have `DEPLOYER_ROLE` on `ProcessorEndpoint`. In the local dev environment, only **Anvil Account #0** has this role pre-granted. Use Account #0's key when running `deployapp` — any other key will fail with a role error. You can use other Anvil accounts for `registeruser`, `deposit`, and other operations.
 
@@ -121,10 +110,8 @@ Run `generatekeys` to print two new private keys, labeled `P521` and `secp`. Do 
 <TabItem value="docker" label="Docker (Mac / Windows)">
 
 ```bash
-cd <your-wallet-folder>
-
 docker run --rm --platform linux/amd64 \
-  -v $(pwd):/wallet -w /wallet \
+  -v "$(pwd):/wallet" -w /wallet \
   ubuntu:22.04 /wallet/novaw-linux generatekeys
 ```
 
@@ -132,7 +119,6 @@ docker run --rm --platform linux/amd64 \
 <TabItem value="linux" label="Linux (native)">
 
 ```bash
-cd <your-wallet-folder>
 ./novaw-linux generatekeys
 ```
 
@@ -154,10 +140,8 @@ The P-521 key is used for ECDH-encrypted communication between your client and t
 <TabItem value="docker" label="Docker (Mac / Windows)">
 
 ```bash
-cd <your-wallet-folder>
-
 docker run --rm --platform linux/amd64 \
-  -v $(pwd):/wallet -w /wallet \
+  -v "$(pwd):/wallet" -w /wallet \
   ubuntu:22.04 /wallet/novaw-linux deployapp \
   --wasm /wallet/payment_app.wasm --max-value-fee "100 wei"
 ```
@@ -166,7 +150,6 @@ docker run --rm --platform linux/amd64 \
 <TabItem value="linux" label="Linux (native)">
 
 ```bash
-cd <your-wallet-folder>
 ./novaw-linux deployapp \
   --wasm ./payment_app.wasm --max-value-fee "100 wei"
 ```
@@ -198,7 +181,7 @@ Before you can interact with the app, register your P-521 public key on-chain. T
 <TabItem value="docker" label="Docker (Mac / Windows)">
 
 ```bash
-docker run --rm --platform linux/amd64 -v $(pwd):/wallet -w /wallet \
+docker run --rm --platform linux/amd64 -v "$(pwd):/wallet" -w /wallet \
   ubuntu:22.04 /wallet/novaw-linux registeruser
 ```
 
@@ -215,13 +198,13 @@ docker run --rm --platform linux/amd64 -v $(pwd):/wallet -w /wallet \
 
 ## Step 6: Run Your First Private Transaction
 
-Check your public balance (starts at zero):
+Check the public ETH balance of Anvil Account #0. It should still have enough ETH for the deposit and gas. Your new private account starts empty.
 
 <Tabs>
 <TabItem value="docker" label="Docker (Mac / Windows)">
 
 ```bash
-docker run --rm --platform linux/amd64 -v $(pwd):/wallet -w /wallet \
+docker run --rm --platform linux/amd64 -v "$(pwd):/wallet" -w /wallet \
   ubuntu:22.04 /wallet/novaw-linux getpublicbalance
 ```
 
@@ -241,7 +224,7 @@ Deposit 1 ETH into your private account inside the TEE:
 <TabItem value="docker" label="Docker (Mac / Windows)">
 
 ```bash
-docker run --rm --platform linux/amd64 -v $(pwd):/wallet -w /wallet \
+docker run --rm --platform linux/amd64 -v "$(pwd):/wallet" -w /wallet \
   ubuntu:22.04 /wallet/novaw-linux deposit -a "1 ETH"
 ```
 
@@ -263,7 +246,7 @@ Verify your private balance:
 <TabItem value="docker" label="Docker (Mac / Windows)">
 
 ```bash
-docker run --rm --platform linux/amd64 -v $(pwd):/wallet -w /wallet \
+docker run --rm --platform linux/amd64 -v "$(pwd):/wallet" -w /wallet \
   ubuntu:22.04 /wallet/novaw-linux getprivatebalance
 ```
 
@@ -327,6 +310,8 @@ Use the `USDC` symbol registered in step 1. Both `--allowed-tokens` and `--token
   --max-value-fee "100 wei"
 ```
 
+Use the new `ApplicationID` in both wallets and run `registeruser` for each user in this app. Each wallet needs public ETH for gas and fees.
+
 **3. Approve, then deposit:**
 
 Before each deposit, check the token allowance for `ProcessorEndpoint` as the spender. If it is insufficient, use the token contract's `approve` function from the depositing account. For 100 USDC with six decimals, the required allowance is `100000000` base units. The wallet command takes the amount in USDC.
@@ -336,10 +321,17 @@ Before each deposit, check the token allowance for `ProcessorEndpoint` as the sp
 ./novaw-linux deposit --amount 100 --token USDC
 ```
 
-Private transfers and withdrawals work the same way as ETH, just pass `--token`:
+**4. Transfer, withdraw and claim:**
+
+From the depositing wallet, send 50 USDC to the registered recipient. Replace `0xRecipient` with the recipient's address.
 
 ```bash
 ./novaw-linux privatetransfer --to 0xRecipient --amount 50 --token USDC
+```
+
+Switch to the recipient's wallet. Withdraw the 50 USDC to the same address, then claim the pending payment from that address.
+
+```bash
 ./novaw-linux withdraw --to 0xRecipient --amount 50 --token USDC
 ./novaw-linux claimpendingpayments --token USDC
 ```
@@ -361,7 +353,7 @@ When you include an invoice ID, the WASM app publishes a hash of it on-chain alo
 
 ```bash
 # Mac — replace <cmd> with any command below
-docker run --rm --platform linux/amd64 -v $(pwd):/wallet -w /wallet \
+docker run --rm --platform linux/amd64 -v "$(pwd):/wallet" -w /wallet \
   ubuntu:22.04 /wallet/novaw-linux <cmd>
 
 # Linux — run directly
