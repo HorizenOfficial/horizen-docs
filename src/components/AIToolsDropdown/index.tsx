@@ -80,13 +80,15 @@ function PageTools({ path }: { path: string }): ReactNode {
   const mdPath = cleanPath + '.md';
   const pageUrl = siteConfig.url + cleanPath;
   const mdUrl = siteConfig.url + mdPath;
+  // The per-page plugin only emits Markdown during postBuild.
+  const markdownSource = process.env.NODE_ENV === 'development' ? mdUrl : mdPath;
 
   const close = useCallback(() => setOpen(false), []);
 
   // Opening the menu and immediately clicking Copy should share one request.
   const loadMarkdown = useCallback(() => {
     if (!pending.current) {
-      pending.current = fetch(mdPath)
+      pending.current = fetch(markdownSource)
         .then(async (response) => {
           if (!response.ok || response.headers.get('content-type')?.includes('text/html')) {
             return '';
@@ -98,7 +100,7 @@ function PageTools({ path }: { path: string }): ReactNode {
         .finally(() => { pending.current = null; });
     }
     return pending.current;
-  }, [mdPath]);
+  }, [markdownSource]);
 
   useEffect(() => {
     if (open && !markdown) void loadMarkdown().then(setMarkdown);
@@ -147,13 +149,12 @@ function PageTools({ path }: { path: string }): ReactNode {
           setCopyState('idle');
           setOpen((v) => !v);
         }}
-        aria-label="Open in AI tools"
         aria-haspopup="true"
         aria-expanded={open}
       >
         <span
           aria-live="polite"
-          className={copyState === 'copied' ? styles.copySuccess : copyState === 'error' ? styles.copyError : undefined}
+          className={copyState === 'idle' ? undefined : styles.copyStatus}
         >
           {copyState === 'copied' ? 'Copied!' : copyState === 'error' ? 'Could not copy' : 'Open in AI tools'}
         </span>
@@ -208,7 +209,7 @@ function PageTools({ path }: { path: string }): ReactNode {
             </span>
           </button>
 
-          <a className={styles.menuItem} href={mdPath} target="_blank" rel="noopener noreferrer" role="menuitem" onClick={close}>
+          <a className={styles.menuItem} href={markdownSource} target="_blank" rel="noopener noreferrer" role="menuitem" onClick={close}>
             <MarkdownIcon />
             <span className={styles.menuItemText}>
               <span>View as Markdown</span>
