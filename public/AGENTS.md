@@ -16,10 +16,10 @@ Every documentation page has a raw markdown endpoint at the same URL path with `
 
 ## Developer Quickstart (Vela)
 
-- Build confidential apps as WASM modules written in Go and compiled with TinyGo; implement the exported functions (`deploy`, `load_module`, `deposit`, `process_request`, `trusted_request`) that the Vela Executor calls.
+- Build WASM modules with TinyGo. Export `memory` and `allocate`, initialize state in `deploy`, and handle deposits and requests in `deposit` and `process_request`. Trigger contracts also need `trusted_request`. See [WASM Application Development](/vela/reference/wasm-development).
 - Smart contracts are the entrypoint and exitpoint: submit an encrypted request, then verify the attested, signed result on-chain.
 - Develop locally via Docker with a software-emulated TEE (no AWS account required); Vela is live (gated / early access) on Base mainnet and Base Sepolia.
-- Current release: v0.2.0. Client library: `@horizen/vela-common-ts`.
+- Use `@horizen/vela-common-ts` for TypeScript clients.
 - Start at `/vela/getting-started/prerequisites`.
 
 ## Documentation Sections

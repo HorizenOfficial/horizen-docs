@@ -30,7 +30,7 @@ Calling `submitRequest` with type `DEPLOYAPP` (`0`) or `TRUSTPROCESS` (`4`) will
 
 **`ASSOCIATEKEY` (3):** Registers the sender's P-521 public key in the Executor's key store. This key is used to ECDH-encrypt all subsequent response payloads sent to this address. Handled entirely by the Executor — the WASM application is not called.
 
-**`DEPLOYAPP` (0):** Deploys a new WASM application. The Executor checks the WASM's SHA-256 against the on-chain deploy descriptor, compiles and instantiates the module, and calls `deploy(appId, params)`. The state `deploy` returns becomes the app's initial encrypted state. `load_module` is not called at deploy time.
+**`DEPLOYAPP` (0):** Deploys a new WASM application. The Executor checks the WASM's SHA-256 against the on-chain deploy descriptor, compiles and instantiates the module, and calls `deploy(appId, params)`. The state `deploy` returns becomes the app's initial encrypted state.
 
 **`TRUSTPROCESS` (4):** A follow-up request enqueued automatically by a trigger contract after a normal request completes successfully. Processed before normal requests in the queue (trigger queue has higher priority). Routed to the WASM `trusted_request` export. The request's sender is the trigger contract's address. There is no user signature, no application fee and no minimum-fee check, and the WASM `trusted_request` export receives no sender argument. The payload is plaintext since it comes from the on-chain trigger contract, not from a user.
 

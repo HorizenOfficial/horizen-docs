@@ -1,6 +1,6 @@
 ---
 title: WASM Application Development
-description: "Building Vela WASM applications with TinyGo: required exports, the v0.2.0 breaking change to process_request, and build commands."
+description: "Build a Vela WASM application with TinyGo and check its exports, state and fuel against the v0.4.0 host ABI."
 sidebar_position: 4
 ---
 
@@ -12,15 +12,22 @@ Vela applications are WebAssembly modules compiled from Go using TinyGo. Your mo
 
 | Export | When called |
 |---|---|
-| `deploy` | Once at application deployment — receives constructor parameters and returns the initial encrypted state. Every module must export it; v0.2.0 calls it at deploy time, and a module without it fails to deploy. |
-| `load_module` | Whenever the Executor needs the module and it is not in its in-memory cache (after a restart, or after the module was evicted from the LRU cache). It receives only `appId`, not the application state. It must return a `LoadModuleResult` whose `Error` field is empty — the Executor reads the result and aborts the load (`failed to load module: <Error>`) if `Error` is non-empty — but any returned state is not used. Keep it side-effect free and never use it to initialise state; `deploy` does that. |
+| `deploy` | Receives the constructor parameters once at deployment and returns the initial application state |
 | `deposit` | When a request includes a token or ETH deposit — called before `process_request` to credit the user's account |
 | `process_request` | For every `PROCESS` (requestType=1) and `DEANONYMIZATION` (requestType=2) request |
 | `trusted_request` | For `TRUSTPROCESS` (requestType=4) requests enqueued by a trigger contract — optional, only needed for trigger-contract patterns |
 
+Export `memory` and `allocate` so the Executor can pass data to the module. The `deallocate` function is optional. For exact signatures and the result format, see the [Vela v0.4.0 WASM host ABI](https://github.com/HorizenOfficial/vela/blob/v0.4.0/docs/design/WASM_HOST_ABI.md).
+
 Your module never handles encryption directly. The Executor decrypts incoming payloads, calls your exported functions with plaintext data, then re-encrypts the results before posting them on-chain. All state is stored AES-256 encrypted between requests.
 
 Common types (`Address`, `Uint256`, `Withdrawal`, `ProcessResult`) are provided by `vela-common-go/wasm/types`. You do not redefine them per application.
+
+## State and fuel
+
+Since v0.3.0, the Executor creates a fresh instance for each call. If you are updating an older module, remove the `load_module` export. Initialize state in `deploy`. On subsequent calls, read the state supplied by the Executor and return the updated state. Values stored in globals do not survive between calls.
+
+In v0.4.0, every successful deploy, deposit or request result must include a non-negative `fuel` value. The Executor rejects a missing, null or negative value.
 
 ## Build Command
 
@@ -53,6 +60,7 @@ func processRequest(requestType int32, state []byte, ...) types.ProcessResult {
         return types.ProcessResult{
             State:  state,  // return the current state unchanged alongside the report
             Report: report,
+            Fuel:   types.NewUint256(20), // example cost for this operation
         }
     }
     // Handle normal process requests

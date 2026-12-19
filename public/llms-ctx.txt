@@ -16,7 +16,7 @@
 - [Smart Contracts Reference](https://docs.horizen.io/vela/reference/smart-contracts): `ProcessorEndpoint` request types (PROCESS/DEANONYMIZATION/ASSOCIATEKEY/DEPLOYAPP/TRUSTPROCESS), `TokenAllowlist`, meta-transactions via `submitRequestFor`, and contract-level access control (v0.2.0)
 - [TypeScript Client](https://docs.horizen.io/vela/reference/typescript-client): `@horizen/vela-common-ts` installation and usage · v0.2.0 package and class rename from `horizen-cce-common-ts` / `HorizenCCEClient`
 - [Trigger Contracts](https://docs.horizen.io/vela/reference/trigger-contracts): Advanced trigger-contract pattern, `stateUpdate` callback sequence, TRUSTPROCESS flow, and chaining guard patterns
-- [WASM Application Development](https://docs.horizen.io/vela/reference/wasm-development): Required WASM exports (`deploy`, `load_module`, `deposit`, `process_request`, `trusted_request`), TinyGo build command, and the v0.2.0 breaking change to `process_request`
+- [WASM Application Development](https://docs.horizen.io/vela/reference/wasm-development): Vela v0.4.0 WASM exports, state and fuel requirements, TinyGo build command and migration notes
 
 ## ZEN Token Migration
 
