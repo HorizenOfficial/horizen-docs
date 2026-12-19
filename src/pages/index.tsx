@@ -26,6 +26,14 @@ const buildingCards = [
   },
 ];
 
+const heroLinkClass =
+  'inline-flex items-center justify-center h-12 px-8 rounded-[60px] text-[0.95rem] font-bold leading-[normal] ' +
+  'bg-[#FECB17] text-[#030E24]! no-underline! transition-colors duration-150 hover:bg-[#f5c800] focus-visible:outline-offset-4';
+
+const cardLinkClass =
+  'inline-block bg-[#FECB17] text-black! text-center font-bold text-sm px-6 py-3 rounded-full ' +
+  'hover:bg-[#e6bc17] no-underline! transition-colors duration-150 focus-visible:outline-offset-4';
+
 /* ─── Hero ──────────────────────────────────────────────────────────────── */
 function Hero() {
   const features = ['Confidential execution', 'On-chain attestation', 'Compliance without exposure'];
@@ -58,33 +66,20 @@ function Hero() {
       <div className="relative z-10 px-24 pt-37.5 pb-24 max-[900px]:px-8 max-[900px]:pt-24 max-[600px]:px-5 max-[600px]:pt-20 max-[600px]:pb-16">
         <div className="flex items-center justify-between gap-32 max-[900px]:flex-col max-[900px]:items-start max-[900px]:gap-10">
           <div className="flex-1 min-w-0 max-w-4xl">
-            <div className="text-[clamp(2.4rem,5.5vw,4rem)] font-extrabold leading-[1.1] mb-6 text-[#030E24] tracking-tight [html[data-theme='dark']_&]:text-white" style={{ fontFamily: "'Funnel Display', sans-serif" }}>
+            <h1 className="text-[clamp(2.4rem,5.5vw,4rem)]! font-extrabold! leading-[1.1]! mb-6! text-[#030E24]! tracking-tight [html[data-theme='dark']_&]:text-white!" style={{ fontFamily: "'Funnel Display', sans-serif" }}>
               Run logic in private. <br />
               Settle publicly <br />
               onchain.
-            </div>
+            </h1>
             <div className="text-base leading-[1.7] text-[rgba(3,14,36,0.7)] m-0 max-w-130 [html[data-theme='dark']_&]:text-white/75">
               Vela runs your code inside a sealed hardware enclave where no operator, host, or cloud provider can see the data. Every run posts a cryptographic attestation your smart contracts and agents can verify, gate, and settle on.
             </div>
             <div className="flex gap-4 flex-wrap mt-7">
-              <Link
-                to="/vela/getting-started/prerequisites"
-              >
-                <button
-                  className="inline-flex border-none items-center justify-center h-12 px-8 rounded-[60px] text-[0.95rem] font-bold bg-[#FECB17] text-[#030E24]! no-underline! transition-colors duration-150 hover:bg-[#f5c800]"
-                >
-                  Get Started
-                </button>
+              <Link to="/vela/getting-started/prerequisites" className={heroLinkClass}>
+                Get Started
               </Link>
-              <Link
-                to="/vela/introduction"
-              >
-                <button
-                  className="inline-flex items-center border-none justify-center h-12 px-8 rounded-[60px] text-[0.95rem] font-bold bg-[#FECB17] text-[#030E24]! no-underline! transition-colors duration-150 hover:bg-[#f5c800]"
-                >
-                  Learn More
-                </button>
-
+              <Link to="/vela/introduction" className={heroLinkClass}>
+                Learn More
               </Link>
             </div>
           </div>
@@ -95,9 +90,9 @@ function Hero() {
       <div className="px-24 py-24 max-[1100px]:px-10 max-[900px]:px-5 max-[900px]:py-14">
         <div className="grid grid-cols-3 items-start gap-6 w-full max-[900px]:grid-cols-1 max-[900px]:gap-7">
           <div className="min-w-0 max-[900px]:text-center">
-            <div className="text-[clamp(2rem,4vw,3rem)] font-extrabold text-[#030E24] m-0 leading-[1.15] tracking-tight [html[data-theme='dark']_&]:text-white" style={{ fontFamily: "'Funnel Display', sans-serif" }}>
+            <h2 className="text-[clamp(2rem,4vw,3rem)]! font-extrabold! text-[#030E24]! m-0! leading-[1.15]! tracking-tight [html[data-theme='dark']_&]:text-white!" style={{ fontFamily: "'Funnel Display', sans-serif" }}>
               What is Vela?
-            </div>
+            </h2>
           </div>
           <div className="max-[900px]:flex max-[900px]:flex-col max-[900px]:items-center max-[900px]:text-center">
             <p className="text-base font-semibold text-[#030E24] mb-3 [html[data-theme='dark']_&]:text-white">A confidential blockchain coprocessor</p>
@@ -198,7 +193,7 @@ const personas = [
 function PersonaCards() {
   return (
     <section className="w-full px-24 py-24 bg-[#F4F4F4] [html[data-theme='dark']_&]:bg-[#030E24] max-[1100px]:px-10 max-[900px]:px-5 max-[900px]:py-14">
-      <div className="text-[clamp(2rem,4vw,3rem)] font-extrabold mb-10 text-[#030E24] [html[data-theme='dark']_&]:text-white" style={{ fontFamily: "'Funnel Display', sans-serif" }}>Choose Your Path</div>
+      <h2 className="text-[clamp(2rem,4vw,3rem)]! font-extrabold! leading-[inherit]! mb-10! text-[#030E24]! [html[data-theme='dark']_&]:text-white!" style={{ fontFamily: "'Funnel Display', sans-serif" }}>Choose Your Path</h2>
       <div className="grid grid-cols-3 gap-6 max-[900px]:grid-cols-1">
         {personas.map((p) => (
           <div
@@ -210,24 +205,13 @@ function PersonaCards() {
             }
           >
             <div className="w-12 h-12 shrink-0 mb-3">{p.icon}</div>
-            <div className="text-xl font-bold text-[#030E24] [html[data-theme='dark']_&]:text-white">{p.title}</div>
+            <h3 className="text-xl! font-bold m-0! text-[#030E24]! [html[data-theme='dark']_&]:text-white!" style={{ fontFamily: 'inherit' }}>{p.title}</h3>
             <div className="text-sm leading-relaxed text-[#374151] [html[data-theme='dark']_&]:text-[#a8b8cc] flex-1 -mt-2">
               {p.description}
             </div>
             <div className="mt-0">
-              <Link
-                to={p.link}
-
-              >
-                <button
-                  className={
-                    "inline-block border-none bg-[#FECB17] text-black font-bold text-sm px-6 py-3 rounded-full " +
-                    "hover:bg-[#e6bc17] no-underline! transition-colors duration-150"
-                  }
-                >
-                  {p.cta}
-                </button>
-
+              <Link to={p.link} className={cardLinkClass}>
+                {p.cta}
               </Link>
             </div>
           </div>
@@ -279,7 +263,7 @@ function QuickSetup() {
 function StartBuilding() {
   return (
     <section className={"w-full px-24 py-24 max-[1100px]:px-10 max-[900px]:px-5 max-[900px]:py-14"}>
-      <div className={"text-[clamp(2rem,4vw,3rem)] font-extrabold mb-10 text-[#030E24] [html[data-theme='dark']_&]:text-white"} style={{ fontFamily: "'Funnel Display', sans-serif" }}>Start Building</div>
+      <h2 className="text-[clamp(2rem,4vw,3rem)]! font-extrabold! leading-[inherit]! mb-10! text-[#030E24]! [html[data-theme='dark']_&]:text-white!" style={{ fontFamily: "'Funnel Display', sans-serif" }}>Start Building</h2>
       <div className={"grid grid-cols-3 gap-6 max-[900px]:grid-cols-1 pt-5"}>
         {buildingCards.map((card) => (
           <div
@@ -300,12 +284,8 @@ function StartBuilding() {
               {card.description}
             </p>
             <div className={"mt-0"}>
-              <Link to={card.link}>
-                <button
-                  className={"inline-block bg-[#FECB17] text-black font-bold border-none text-sm px-6 py-3 rounded-full " +
-                    "hover:bg-[#e6bc17] no-underline! transition-colors duration-150"}>
-                  Get Started
-                </button>
+              <Link to={card.link} className={cardLinkClass} aria-label={`Get Started — ${card.title}`}>
+                Get Started
               </Link>
             </div>
           </div>
