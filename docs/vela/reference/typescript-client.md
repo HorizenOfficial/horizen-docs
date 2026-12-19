@@ -10,22 +10,43 @@ The TypeScript client (`@horizen/vela-common-ts`) lets you build browser and fro
 
 ## Installation
 
+The published `@horizen/vela-common-ts` v0.2.0 package uses ethers v6 as a peer dependency.
+
 ```bash
-npm install @horizen/vela-common-ts ethers
+npm install @horizen/vela-common-ts@0.2.0 ethers@6
 ```
+
+Use TypeScript 5.7 or later when checking the package's declarations. They use `Uint8Array<ArrayBuffer>`, which requires [generic typed arrays introduced in TypeScript 5.7](https://www.typescriptlang.org/docs/handbook/release-notes/typescript-5-7.html).
 
 ## Usage
 
+Pass your connected ethers signer and the two contract addresses for its network. For a [local deployment](../getting-started/local-environment-setup.md), read the addresses from the running Manager in `vela-starterkit/dockerfiles`.
+
+```bash
+docker compose exec -T manager grep -E '^CHAIN_(PROCESSOR|TEEAUTHENTICATOR)_ADDRESS=' /deploy-data/deployed_addresses.env
+```
+
+Use `CHAIN_TEEAUTHENTICATOR_ADDRESS` for `teeAuthenticatorAddress` and `CHAIN_PROCESSOR_ADDRESS` for `processorEndpointAddress`. Match the names even if the command prints them in a different order.
+
 ```typescript
 import { VelaClient } from "@horizen/vela-common-ts";
+import type { Signer } from "ethers";
 
-const client = new VelaClient(
-  signer,
-  false, // useAlternativeSign: true to sign with eth_sign RPC instead of signMessage() (for wallets without EIP-191 personal_sign)
-  teeAuthenticatorAddress,
-  processorEndpointAddress
-);
+export function createVelaClient(
+  signer: Signer,
+  teeAuthenticatorAddress: string,
+  processorEndpointAddress: string,
+): VelaClient {
+  return new VelaClient(
+    signer,
+    false, // useAlternativeSign
+    teeAuthenticatorAddress,
+    processorEndpointAddress,
+  );
+}
 ```
+
+With `useAlternativeSign` set to `false`, the client uses `signMessage()`. In v0.2.0 the alternative `eth_sign` path requires both `true` and a signer backed by an ethers `JsonRpcProvider`.
 
 :::note
 The same client works against the local stack and a real enclave; there is no TEE-mode flag.
