@@ -1,26 +1,26 @@
 ---
 title: Smart Contracts Reference
-description: "ProcessorEndpoint request types, TokenAllowlist, meta-transactions, and contract-level access control for Vela v0.2.0."
+description: "ProcessorEndpoint request types, TokenAllowlist, meta-transactions, and contract-level access control for Vela v0.4.0."
 sidebar_position: 1
 ---
 
 # Smart Contracts Reference
 
-This page covers the contracts you interact with when building on Vela: how to submit requests, which contracts do what, and the access control rules that govern them.
+Use the [Vela v0.4.0 `ProcessorEndpoint` ABI](https://github.com/HorizenOfficial/vela/blob/v0.4.0/subgraphs/hcce/abis/ProcessorEndpoint.json) at the **proxy address** for your deployment. The [implementation constructor](https://github.com/HorizenOfficial/vela/blob/v0.4.0/contracts/contracts/ProcessorEndpoint.sol#L55-L92) takes only `extensionAddress`. The proxy calls `initialize` once during deployment to set the contract addresses, roles, minimum fee and token allowlist.
 
 ## Submitting Requests
 
-All user interactions with a deployed Vela application go through `ProcessorEndpoint`. There are five request types. Not all types can be submitted by all callers, and not all contract functions accept all types.
+`ProcessorEndpoint` supports five request types. The entry point and caller requirements depend on the type.
 
 | Request type | Value | Submitted via | Who can submit |
 |---|---|---|---|
 | `DEPLOYAPP` | `0` | `submitDeployRequest` or `submitDeployRequestWithTrigger` | Caller must hold `DEPLOYER_ROLE` on `ProcessorEndpoint` |
 | `PROCESS` | `1` | `submitRequest` or `submitRequestFor` | Any address |
-| `DEANONYMIZATION` | `2` | `submitRequest` | Addresses allowed by the application's authority checker (its custom contract, or the `DefaultAuthority` fallback) via `AuthorityRegistry` |
+| `DEANONYMIZATION` | `2` | `submitRequest` | Addresses approved by `AuthorityRegistry` through the application's custom checker or the default checker |
 | `ASSOCIATEKEY` | `3` | `submitRequest` or `submitRequestFor` | Any address |
-| `TRUSTPROCESS` | `4` | Enqueued automatically by a trigger contract — cannot be submitted directly by users | Trigger contract only |
+| `TRUSTPROCESS` | `4` | Queued internally when the registered trigger returns a non-empty payload | No external caller |
 
-Calling `submitRequest` with type `DEPLOYAPP` (`0`) or `TRUSTPROCESS` (`4`) will revert with `InvalidRequestType`.
+`submitRequest` rejects `DEPLOYAPP` (`0`) and `TRUSTPROCESS` (`4`) with `InvalidRequestType`. `submitRequestFor` accepts only `PROCESS` and `ASSOCIATEKEY`.
 
 ### What each type does
 
@@ -28,51 +28,56 @@ Calling `submitRequest` with type `DEPLOYAPP` (`0`) or `TRUSTPROCESS` (`4`) will
 
 **`DEANONYMIZATION` (2):** An audit request. The Executor calls `process_request(requestType=2)`. Your WASM application must detect this value and return a non-empty audit report in `ProcessResult.Report`. The Executor rejects a deanonymization result with an empty `Report`, and rejects a non-deanonymization result with a non-empty `Report`.
 
-**`ASSOCIATEKEY` (3):** Registers the sender's P-521 public key in the Executor's key store. This key is used to ECDH-encrypt all subsequent response payloads sent to this address. Handled entirely by the Executor — the WASM application is not called.
+**`ASSOCIATEKEY` (3):** Registers the sender's P-521 public key for encrypted responses. The Executor handles registration without calling `process_request`. If the request includes a deposit, the Executor calls `deposit` before registering the key.
 
 **`DEPLOYAPP` (0):** Deploys a new WASM application. The Executor checks the WASM's SHA-256 against the on-chain deploy descriptor, compiles and instantiates the module, and calls `deploy(appId, params)`. The state `deploy` returns becomes the app's initial encrypted state. `load_module` is not called at deploy time.
 
-**`TRUSTPROCESS` (4):** A follow-up request enqueued automatically by a trigger contract after a normal request completes successfully. Processed before normal requests in the queue (trigger queue has higher priority). Routed to the WASM `trusted_request` export. The request's sender is the trigger contract's address. There is no user signature, no application fee and no minimum-fee check, and the WASM `trusted_request` export receives no sender argument. The payload is plaintext since it comes from the on-chain trigger contract, not from a user.
+**`TRUSTPROCESS` (4):** After a successful state update, the endpoint queues a follow-up if the [trigger contract](./trigger-contracts.md) returns a non-empty payload from `getTrustProcessPayload`. The trigger queue takes priority over deploy and application queues. The request records the trigger as its sender. The WASM `trusted_request` export receives the plaintext payload without a sender argument. No user signature, application fee or minimum-fee check is required.
 
 ---
 
 ## `TokenAllowlist`
 
-`TokenAllowlist` is a standalone contract deployed separately from `ProcessorEndpoint`. It maintains the list of ERC-20 token addresses the platform accepts as deposits. `ProcessorEndpoint` receives a reference to it at construction time and exposes it via `tokenAllowlist()`.
+`TokenAllowlist` is a separate contract that lists the ERC-20 tokens the platform accepts for deposits. The endpoint stores the `_tokenAllowlist` argument of `initialize` and exposes it through `tokenAllowlist()`.
 
-To check whether a given token is accepted before submitting a deposit:
+In the Solidity snippets below, `processorEndpoint` is an [`IProcessorEndpointState`](https://github.com/HorizenOfficial/vela/blob/v0.4.0/contracts/contracts/interfaces/IProcessorEndpointState.sol) instance at the proxy address. Check the platform allowlist before submitting a deposit. An application can further restrict the tokens it accepts.
 
 ```solidity
-processorEndpoint.tokenAllowlist().isAllowedToken(tokenAddress)
+bool allowed = processorEndpoint.tokenAllowlist().isAllowedToken(tokenAddress);
 ```
 
-`getAllowedTokens()` returns the full list.
+`getAllowedTokens()` lists the allowed ERC-20 addresses. Native ETH (`address(0)`) is always allowed at the platform level and is omitted from this list.
 
-Adding or removing tokens from the allowlist — `addAllowedToken` / `removeAllowedToken` — requires the `ADMIN` role on the `TokenAllowlist` contract itself, not on `ProcessorEndpoint`. The two contracts have independent access control.
+`addAllowedToken` and `removeAllowedToken` require the `ADMIN` role on `TokenAllowlist`. The endpoint and the allowlist manage roles independently.
 
 ---
 
 ## Meta-Transactions (`submitRequestFor`)
 
-`ProcessorEndpoint` supports EIP-712 meta-transactions: a facilitator address can submit a `PROCESS` or `ASSOCIATEKEY` request on behalf of an end user, paying the gas cost themselves. This enables gasless UX flows where end users do not need to hold ETH.
+A facilitator pays gas and the processing fee in ETH to submit a `PROCESS` or `ASSOCIATEKEY` request on behalf of a user. The user authorizes the request with an EIP-712 signature.
 
-**How it works:**
+Read the [current nonce](https://github.com/HorizenOfficial/vela/blob/v0.4.0/contracts/contracts/interfaces/IProcessorEndpointState.sol#L50-L54) for the **user** before signing.
 
-1. The end user signs an EIP-712 authorization message covering: their address (`sender`), the protocol version, application ID, request type, payload hash, token address, asset amount, a per-user nonce, and a deadline timestamp.
-2. The facilitator calls `submitRequestFor` and pays the transaction gas; `msg.value` is the request's `maxFeeValue` (at least `minFeePerRequest`). Any fee refund goes back to the facilitator. ETH deposits cannot be sent through this path; only ERC-20 deposits (with a permit) can.
-3. The contract validates the EIP-712 signature, checks that the deadline has not passed, and increments the per-user nonce stored in `facilitatorNonces[sender]`.
+```solidity
+uint256 nonce = processorEndpoint.facilitatorNonces(userAddress);
+```
+
+1. The user signs an authorization covering `sender`, protocol version, application ID, request type, payload hash, token address, asset amount, nonce and deadline.
+2. The facilitator calls `submitRequestFor` with the signed request. The endpoint uses `msg.value` as the fee budget, which must be at least `minFeePerRequest()`. It credits any fee refund to the facilitator's pending ETH claims.
+3. On a successful submission, the endpoint has verified the deadline and signature and incremented the user's nonce.
 4. The resulting `PendingRequest` records both `sender` (the end user) and `facilitator` (the caller). Both addresses appear in the emitted `RequestSubmitted` event.
 
-For ERC-20 deposits in a meta-transaction, include an EIP-2612 `permit` signature in the `depositPermit` field. This allows the token to be pulled from the user's wallet without a separate `approve` transaction.
+For a request without a deposit, set `tokenAddress` to `address(0)`, `assetAmount` to `0` and `depositPermit` to empty bytes. Use `submitRequest` for ETH deposits.
 
-The current per-user nonce for any address is readable via `getFacilitatorNonce(userAddress)`.
+For an ERC-20 deposit, supply a positive `assetAmount` and encode the EIP-2612 permit as `abi.encode(v, r, s)` in `depositPermit`. The [endpoint](https://github.com/HorizenOfficial/vela/blob/v0.4.0/contracts/contracts/ProcessorEndpointExtension.sol#L203-L222) requires 96 bytes even if the existing allowance covers the deposit. It calls `permit` only when the allowance is insufficient.
 
 ---
 
 ## `adminReset` and `adminResetApps`
 
 :::warning Testnet and development only
-These functions are gated behind the `RESET_OPERATOR` role on `ProcessorEndpoint`. The role can only be granted at deployment time via the constructor parameter `resetOperator`. In production deployments the constructor is called with `resetOperator = address(0)`, which permanently disables the role. There is no way to re-enable it at runtime.
+Both functions require `RESET_OPERATOR`. The [initializer](https://github.com/HorizenOfficial/vela/blob/v0.4.0/contracts/contracts/ProcessorEndpointExtension.sol#L95-L113) grants this role only if `resetOperator` is nonzero. Production deployments must set `resetOperator` to `address(0)`. The role cannot be granted later in v0.4.0.
 
-Do not design production systems that depend on these functions being available.
+- `adminReset()` clears all request queues and credits pending asset deposits to the senders' claims.
+- `adminResetApps(appIds)` also clears **all queues**, even when you specify a subset of applications. It removes the selected applications, clears their state roots and triggers, and transfers their remaining ETH and allowlisted ERC-20 balances to the reset operator. An empty list selects **all deployed applications**.
 :::
