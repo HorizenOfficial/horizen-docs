@@ -1,6 +1,6 @@
 ---
 title: Local Environment Setup (Docker)
-description: "Set up a local Vela development environment using Docker. Covers the full service startup sequence, volume management, and troubleshooting shared volume issues."
+description: "Set up a local Vela development environment using Docker. Covers service dependencies, readiness checks, volume management, and troubleshooting shared volume issues."
 sidebar_position: 2
 ---
 
@@ -52,22 +52,33 @@ docker compose up
 
 ## Service Startup Sequence
 
-Docker Compose brings up nine services in a defined dependency chain:
+Compose starts services in parallel as their dependencies are met. For example, `manager` can start before `subgraph-deployer` finishes.
 
-| Step | Service | What it does |
+| Service | Compose waits for | Role |
 |---|---|---|
-| 1 | `chain` | Foundry Anvil starts and becomes available on port 8545 |
-| 2 | `subgraph-postgres`, `subgraph-ipfs` | Graph Node infrastructure (database and IPFS) |
-| 3 | `deployer` | Deploys all Vela smart contracts, writes addresses to a shared volume, then exits |
-| 4 | `subgraph-node` | Connects to the chain and becomes healthy |
-| 5 | `subgraph-deployer` | Reads deployed contract addresses, generates the subgraph manifest, deploys the subgraph, then exits |
-| 6 | `executor` | Starts inside the emulated TEE container and waits for the Manager to connect and complete the keyset handshake |
-| 7 | `manager` | Reads contract addresses, connects to the Executor, performs the keyset handshake (exchanges encryption keys), then begins polling the chain for pending requests |
-| 8 | `authorityservice` | Reads contract addresses, connects to the subgraph, begins serving the compliance report API |
+| `chain` | No dependencies | Runs Foundry Anvil on port 8545 by default |
+| `subgraph-postgres` | No dependencies | Stores indexed data for Graph Node |
+| `subgraph-ipfs` | No dependencies | Stores subgraph files for Graph Node |
+| `deployer` | `chain` started | Deploys the Vela contracts, writes their addresses to a shared volume, then exits |
+| `executor` | `chain` started | Runs WASM modules inside the emulated TEE |
+| `manager` | `executor` started and `deployer` exited with code 0 | Completes the keyset handshake with the Executor, then polls the chain for requests |
+| `subgraph-node` | `chain` started and both `subgraph-postgres` and `subgraph-ipfs` healthy | Indexes on-chain events |
+| `subgraph-deployer` | `subgraph-node` healthy and `deployer` exited with code 0 | Reads contract addresses, generates the manifest, deploys the subgraph, then exits |
+| `authorityservice` | `manager` started and both `deployer` and `subgraph-deployer` exited with code 0 | Connects to the subgraph and serves the compliance report API |
 
-The `executor` is the component that runs all WASM modules and holds all encryption keys. The `manager` will not begin processing requests until the keyset handshake with the `executor` succeeds. If the stack appears to be running but no requests are being processed, check `executor` logs first.
+In a second terminal, run these commands from `vela-starterkit/dockerfiles`.
 
-In a second terminal, run `docker compose ps --all` from `vela-starterkit/dockerfiles`. Both `deployer` and `subgraph-deployer` should exit with code 0. Check that `executor`, `manager` and `authorityservice` are running. These three services have no Compose health checks. Use `docker compose logs manager` to confirm that the handshake with the Executor completed before submitting requests.
+```bash
+docker compose ps --all
+docker compose logs manager
+```
+
+Before submitting requests, verify that the stack is ready.
+
+- `deployer` and `subgraph-deployer` both exited with code 0.
+- `subgraph-postgres`, `subgraph-ipfs` and `subgraph-node` are healthy.
+- `chain`, `executor`, `manager` and `authorityservice` are running. These services have no Compose health checks.
+- The Manager logs confirm that the keyset handshake with the Executor completed. The Manager needs this handshake to process requests.
 
 ## Connecting MetaMask
 
@@ -131,7 +142,7 @@ cd <repo-root>/dockerfiles
 docker compose up -d --force-recreate manager authorityservice
 ```
 
-Retry the `deployapp` command after both containers are healthy.
+Repeat the [startup checks](#service-startup-sequence) before retrying `deployapp`.
 
 **Stack starts but no requests are processed**
 
