@@ -1,6 +1,6 @@
 ---
 title: Trigger Contracts
-description: "How trigger contracts and the TRUSTPROCESS flow work in Vela v0.2.0. Covers deploying with a trigger, the stateUpdate callback sequence, and chaining guard patterns."
+description: "How trigger contracts and the TRUSTPROCESS flow work in Vela. Covers deploying the Starter Kit Mixer with Nova, the stateUpdate callback sequence, and chaining guard patterns."
 sidebar_position: 2
 ---
 
@@ -11,6 +11,27 @@ Vela supports an advanced pattern where an external smart contract (a "trigger")
 ## Deploying with a Trigger
 
 Use `submitDeployRequestWithTrigger(protocolVersion, payload, triggerAddress)` instead of `submitDeployRequest`. The trigger contract must be deployed separately before the application deployment, and must not already be registered to another app. The trigger must extend `AbstractTrigger`; implementing `ITrigger` directly is not supported. `AbstractTrigger` restricts calls to `ProcessorEndpoint` (via the `_onlyProcessorEndpoint` guard) and provides the non-overridable `withdraw()` sweep described below.
+
+### Deploying the Starter Kit Mixer with Nova
+
+The [Starter Kit Mixer](https://github.com/HorizenOfficial/vela-starterkit/blob/main/docs/4_trigger-contract-app.md#deploying-with-a-trigger) needs the **same trigger address in two places**.
+
+- `--trigger` registers the contract on `ProcessorEndpoint`.
+- `--deploy-payload` sets `triggerContract` in Mixer's constructor parameters. Mixer uses this field to route withdrawals. With only `--trigger`, deployment can succeed but Mixer returns `execute: no trigger contract configured` on the first `execute` request.
+
+Use a wallet built from [Nova `dev` at `b4aefc9`](https://github.com/HorizenOfficial/vela-nova/blob/b4aefc99bddffd46168ac8410f48d0ab6f1ac84a/wallet/README.md#building). Nova v0.3.0 lacks `--trigger`. Check that `./novaw deployapp --help` lists both flags.
+
+First deploy `MixerTrigger` with the `ProcessorEndpoint` proxy address. Use a wallet with `DEPLOYER_ROLE` on that endpoint. Replace `0x...` with the deployed **MixerTrigger** address. Run the example in Bash from the directory containing `novaw` and `wallet.conf`, adjusting the path to the Mixer WASM file as needed.
+
+```bash
+TRIGGER='0x...'
+./novaw deployapp \
+  --wasm ./build/mixer_app.wasm \
+  --trigger "$TRIGGER" \
+  --deploy-payload "$(printf '{"triggerContract":"%s"}' "$TRIGGER")"
+```
+
+Check for `Deploy app completed successfully` and `Trigger contract ... registered for ApplicationID ...` with the expected trigger address and matching application ID.
 
 ## What Happens During `stateUpdate`
 
