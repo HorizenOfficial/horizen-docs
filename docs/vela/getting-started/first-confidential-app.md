@@ -349,6 +349,37 @@ Private transfers support an optional `--invoice-id` flag. The limit is 100 UTF-
 When you include an invoice ID, the WASM app publishes a hash of it on-chain alongside the transfer. The hash is computed from the invoice ID, sender address, token, amount, and recipient. It is public and verifiable by anyone, but it reveals nothing about the transfer details themselves. Any third party can use it as a proof of payment without needing access to your private account data.
 
 
+## Compliance Reports
+
+Use a wallet registered in this application and [authorized to request reports](../introduction.md#regulatory-compliance-and-authorization). Registration alone does not grant this permission.
+
+```bash
+./novaw-linux requestreport --report-type balances
+```
+
+Nova's default `balances` report includes **all accounts in the application**. For one address, use `requestreport --report-type tx_history --address 0xAddress` with the actual address. This report includes current balances and retained transactions involving that address, including counterparties. The optional `--from-timestamp` and `--to-timestamp` filters use inclusive Unix seconds and apply only to the transactions.
+
+Copy the full `Report id` from the successful request, including the application ID prefix. Keep the same wallet and `ApplicationID` for the download. Choose how to store the report.
+
+**Decrypted JSON (default)**
+
+`downloadreport` decrypts the report before writing it. Keep the resulting file private.
+
+```bash
+REPORT_ID='<applicationID>_<hex>'
+./novaw-linux downloadreport --report-id "$REPORT_ID" --dest report.json
+```
+
+**Encrypted file**
+
+To keep the file encrypted, pass `--decrypt=false`. When you need to read it, `decryptreport` prints the decrypted contents to the terminal. It leaves the encrypted file unchanged.
+
+```bash
+REPORT_ID='<applicationID>_<hex>'
+./novaw-linux downloadreport --report-id "$REPORT_ID" --decrypt=false --dest report.enc.json
+./novaw-linux decryptreport --path report.enc.json
+```
+
 ## Full Command Reference
 
 ```bash
@@ -375,6 +406,6 @@ docker run --rm --platform linux/amd64 -v "$(pwd):/wallet" -w /wallet \
 | `getpendingpayments` | Show funds awaiting claim at `ProcessorEndpoint` |
 | `claimpendingpayments` | Call `ProcessorEndpoint.claim()` to pull pending funds to your public address |
 | `requestreport` | Submit a compliance report request (authorized auditors only) |
-| `downloadreport` | Download an encrypted compliance report |
-| `decryptreport` | Decrypt a downloaded compliance report |
+| `downloadreport` | Save decrypted JSON by default or use `--decrypt=false` to save the encrypted report |
+| `decryptreport` | Print the contents of an encrypted report file supplied with `--path` |
 | `help` | Full command reference |
