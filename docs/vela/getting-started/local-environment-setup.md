@@ -142,7 +142,7 @@ cd <repo-root>/dockerfiles
 docker compose up -d --force-recreate manager authorityservice
 ```
 
-Repeat the [startup checks](#service-startup-sequence) before retrying `deployapp`.
+Retry the `deployapp` command after both containers are healthy.
 
 **Stack starts but no requests are processed**
 

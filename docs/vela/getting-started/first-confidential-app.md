@@ -15,14 +15,14 @@ This guide walks you through deploying the Vela example application - a private 
 
 The example application (`vela-nova`) is a private account-based ledger running entirely inside the TEE. Balances, transfers, and transaction history are all encrypted. External observers see only attested state roots on-chain, not the underlying data.
 
-The app's WASM operations are `deposit`, `privatetransfer`, `withdraw`, and `deanonymize`. `withdraw` makes the app emit a withdrawal; `ProcessorEndpoint` credits it to your pending-claims balance, which you then pull to your own address with the `claimpendingpayments` wallet command (see the table below).
+The app's WASM operations are `deposit`, `privatetransfer`, `withdraw`, and `deanonymize`. A withdrawal takes two steps. After `withdraw` succeeds, `ProcessorEndpoint` credits the address specified by `--to`. Run `claimpendingpayments` from the wallet that controls that address, even when a different wallet submitted the withdrawal.
 
 | Operation | What it does |
 |---|---|
 | `deposit` | Move ETH or ERC-20 tokens from your public address into your encrypted TEE account |
 | `privatetransfer` | Transfer funds between private accounts inside the TEE |
-| `withdraw` | Move funds from your TEE account; `ProcessorEndpoint` credits the amount to your pending-claims balance |
-| `claimpendingpayments` | Wallet command — calls `ProcessorEndpoint.claim()` to pull pending funds to your public address. This is required to complete a withdrawal — `withdraw` alone does not return funds to your wallet. |
+| `withdraw` | Move funds from your TEE account to the pending balance of the address in `--to` |
+| `claimpendingpayments` | Call `ProcessorEndpoint.claim()` to collect the pending funds for the current wallet |
 | `deanonymize` | Authorized auditors only. Submits a request that calls `process_request(requestType=2)` in the WASM app, which returns an encrypted compliance report. The report is encrypted to the auditor's registered P-521 key and retrieved via the Authority Service API. |
 
 
@@ -162,15 +162,19 @@ On success you will see:
 Deploy app completed successfully. ApplicationID: <number>
 ```
 
-The `ApplicationID` is written automatically into `wallet.conf` — you do not need to copy it manually.
+With the Nova v0.3.0 wallet and Vela v0.4.0, check the deployment result before proceeding to Step 5.
 
-What happens under the hood:
+- **Success.** The wallet saves the new `ApplicationID` in `wallet.conf` automatically.
+- **Confirmation timeout.** The wallet also saves the new ID when it times out. Check the `DeployRequestCompleted` event for this application in the subgraph or on-chain before registering a user or retrying the deployment.
+- **Explicit rejection.** The wallet leaves any previous `ApplicationID` in `wallet.conf` unchanged.
+
+The deployment proceeds in this order.
 
 1. The wallet uploads `payment_app.wasm` to the Authority Service (`POST /deploy/upload`)
-2. An on-chain deploy request is submitted to `ProcessorEndpoint`
+2. The wallet submits an on-chain deploy request to `ProcessorEndpoint` and receives an `ApplicationID`
 3. The Processor Manager picks up the request and forwards the WASM artifact to the Executor inside the TEE
 4. The TEE verifies the WASM fingerprint (SHA-256) against the on-chain descriptor before loading the module
-5. The application is assigned an `ApplicationID` and saved automatically to `wallet.conf`
+5. The wallet checks the subgraph for the deployment result
 
 
 ## Step 5: Register Your User
@@ -331,7 +335,7 @@ From the depositing wallet, send 50 USDC to the registered recipient. Replace `0
 ./novaw-linux privatetransfer --to 0xRecipient --amount 50 --token USDC
 ```
 
-Switch to the recipient's wallet. Withdraw the 50 USDC to the same address, then claim the pending payment from that address.
+Switch to the recipient's wallet. In this example, the same wallet withdraws and claims the 50 USDC. If you choose a different `--to` address, switch to its wallet before running `claimpendingpayments --token USDC`. Any unused fee goes to the pending ETH balance of the wallet that submitted the withdrawal.
 
 ```bash
 ./novaw-linux withdraw --to 0xRecipient --amount 50 --token USDC
@@ -406,7 +410,7 @@ docker run --rm --platform linux/amd64 -v "$(pwd):/wallet" -w /wallet \
 | `deposit -a "1 ETH"` | Deposit ETH or ERC-20 tokens into your private TEE account |
 | `getprivatebalance` | Query your encrypted TEE balance |
 | `privatetransfer` | Transfer funds between private accounts inside the TEE |
-| `withdraw` | Move funds from your TEE account; `ProcessorEndpoint` credits the amount to your pending-claims balance |
+| `withdraw` | Move funds from your TEE account to the pending balance of the address in `--to` |
 | `getpendingpayments` | Show funds awaiting claim at `ProcessorEndpoint` |
 | `claimpendingpayments` | Call `ProcessorEndpoint.claim()` to pull pending funds to your public address |
 | `requestreport` | Submit a compliance report request (authorized auditors only) |
