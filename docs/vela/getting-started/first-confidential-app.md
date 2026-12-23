@@ -262,8 +262,10 @@ docker run --rm --platform linux/amd64 -v "$(pwd):/wallet" -w /wallet \
 
 If you see `1 ETH` reflected in your private balance, the full stack is working correctly.
 
-:::tip Balance looks stale?
-`getprivatebalance` reconstructs your balance by scanning backward through encrypted on-chain events. It checks the last 200 by default. If you have many transactions and the number looks off, add `PrivateBalanceScanDepth=500` to `wallet.conf` to scan further back.
+:::tip Missing a token balance?
+`getprivatebalance` looks for the latest balance of the selected token in your wallet's events. In Nova v0.3.0, repeated scans can read the same first 100 balance events, starting with the newest. Even though `PrivateBalanceScanDepth` defaults to 200, increasing it can still miss a token whose latest update is older than those 100 events.
+
+A missing result does not establish a zero balance. An authorized wallet can check the current balance for your address using a [transaction history report](#compliance-reports).
 :::
 
 
@@ -357,7 +359,9 @@ Use a wallet registered in this application and [authorized to request reports](
 ./novaw-linux requestreport --report-type balances
 ```
 
-Nova's default `balances` report includes **all accounts in the application**. For one address, use `requestreport --report-type tx_history --address 0xAddress` with the actual address. This report includes current balances and retained transactions involving that address, including counterparties. The optional `--from-timestamp` and `--to-timestamp` filters use inclusive Unix seconds and apply only to the transactions.
+Nova's default `balances` report includes **all accounts in the application**. For one address, use `requestreport --report-type tx_history --address 0xAddress` with the actual address. This report includes current balances and retained transactions involving that address, including counterparties.
+
+Nova v0.3.0 keeps the last 50 transactions across the entire application. It filters those records by address and then by the optional `--from-timestamp` and `--to-timestamp` bounds, both inclusive Unix seconds. If other users made the last 50 transactions, your report can show an empty history alongside a nonzero balance. Changing `PrivateBalanceScanDepth` only affects the wallet's event scan and cannot restore older transactions in a report.
 
 Copy the full `Report id` from the successful request, including the application ID prefix. Keep the same wallet and `ApplicationID` for the download. Choose how to store the report.
 
