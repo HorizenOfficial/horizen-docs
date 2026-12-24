@@ -13,7 +13,9 @@ This guide walks you through deploying the Vela example application - a private 
 
 ## What You're Deploying
 
-The example application (`vela-nova`) is a private account-based ledger running entirely inside the TEE. Balances, transfers, and transaction history are all encrypted. External observers see only attested state roots on-chain, not the underlying data.
+The example application (`vela-nova`) runs a private ledger inside the TEE. Account balances and transfer history are part of the encrypted application state.
+
+You can still follow a deposit through public events on-chain. `RequestSubmitted` includes the application ID, the request ID and the addresses of the sender and facilitator. Match the request ID to `RequestCompleted` to see the application fee, status and any error details.
 
 The app's WASM operations are `deposit`, `privatetransfer`, `withdraw`, and `deanonymize`. A withdrawal takes two steps. After `withdraw` succeeds, `ProcessorEndpoint` credits the address specified by `--to`. Run `claimpendingpayments` from the wallet that controls that address, even when a different wallet submitted the withdrawal.
 

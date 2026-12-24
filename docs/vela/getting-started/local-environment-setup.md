@@ -101,7 +101,7 @@ All state is persisted across restarts in Docker named volumes.
 | `vela-skit-chain-data` | Foundry Anvil blockchain data (block history, state) |
 | `vela-skit-manager-data` | Manager's LevelDB database (encrypted application state, WASM bytecode, keyset recovery data) |
 | `vela-skit-deploy-data` | Deployed contract addresses shared across all services |
-| `vela-skit-shared-data` | Shared directory written by the Manager and read by the Authority Service. A named volume is required here because the default image declares an anonymous per-container volume, which would be invisible to other containers. |
+| `vela-skit-shared-data` | The Authority Service saves uploaded WASM files in `/shared-data/artifacts/blobs`. The Manager reads them during deployment. Both services must mount the same volume at `/shared-data`. |
 | `vela-skit-manager-reports` | Compliance reports stored by the Manager |
 | `vela-skit-logs` | Centralized log files from all services |
 | `vela-skit-subgraph-postgres` | Graph Node PostgreSQL database |
