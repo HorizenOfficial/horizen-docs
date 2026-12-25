@@ -1,6 +1,6 @@
 ---
 title: Local Environment Setup (Docker)
-description: "Set up a local Vela development environment using Docker. Covers the full service startup sequence, volume management, and troubleshooting shared volume issues."
+description: "Set up a local Vela development environment using Docker. Covers service dependencies, readiness checks, volume management, and troubleshooting shared volume issues."
 sidebar_position: 2
 ---
 
@@ -30,7 +30,19 @@ cd vela-starterkit/dockerfiles
 cp .env.dev .env
 ```
 
-The `.env.dev` file has everything pre-configured for local use. You do not need to modify it to get started.
+The Starter Kit provides defaults for local development. To follow [Your First Confidential App](./first-confidential-app.md) with Vela v0.4.0, add this line to `.env` before starting the stack. If the setting already exists, update it in place.
+
+```ini
+VELA_IMAGE_TAG=v0.4.0
+```
+
+Check the image tags before starting any services.
+
+```bash
+docker compose config --images
+```
+
+All six `horizen/cce-*` images should end in `:v0.4.0`. If you see another tag, check whether your shell sets `VELA_IMAGE_TAG` and overrides `.env`. Graph Node, PostgreSQL and IPFS use their own versions.
 
 **3. Start the stack**
 
@@ -38,32 +50,35 @@ The `.env.dev` file has everything pre-configured for local use. You do not need
 docker compose up
 ```
 
-To run a specific version of the Vela service images, set `VELA_IMAGE_TAG` before starting:
-
-```bash
-VELA_IMAGE_TAG=v0.2.0 docker compose up
-```
-
-This applies to all Vela images (`executor`, `manager`, `authorityservice`, `chain`, `deployer`, `subgraph-deployer`). Third-party images (Graph Node, PostgreSQL, IPFS) are not affected.
-
 ## Service Startup Sequence
 
-Docker Compose brings up nine services in a defined dependency chain:
+Compose starts services in parallel as their dependencies are met. For example, `manager` can start before `subgraph-deployer` finishes.
 
-| Step | Service | What it does |
+| Service | Compose waits for | Role |
 |---|---|---|
-| 1 | `chain` | Foundry Anvil starts and becomes available on port 8545 |
-| 2 | `subgraph-postgres`, `subgraph-ipfs` | Graph Node infrastructure (database and IPFS) |
-| 3 | `deployer` | Deploys all Vela smart contracts, writes addresses to a shared volume, then exits |
-| 4 | `subgraph-node` | Connects to the chain and becomes healthy |
-| 5 | `subgraph-deployer` | Reads deployed contract addresses, generates the subgraph manifest, deploys the subgraph, then exits |
-| 6 | `executor` | Starts inside the emulated TEE container and waits for the Manager to connect and complete the keyset handshake |
-| 7 | `manager` | Reads contract addresses, connects to the Executor, performs the keyset handshake (exchanges encryption keys), then begins polling the chain for pending requests |
-| 8 | `authorityservice` | Reads contract addresses, connects to the subgraph, begins serving the compliance report API |
+| `chain` | No dependencies | Runs Foundry Anvil on port 8545 by default |
+| `subgraph-postgres` | No dependencies | Stores indexed data for Graph Node |
+| `subgraph-ipfs` | No dependencies | Stores subgraph files for Graph Node |
+| `deployer` | `chain` started | Deploys the Vela contracts, writes their addresses to a shared volume, then exits |
+| `executor` | `chain` started | Runs WASM modules inside the emulated TEE |
+| `manager` | `executor` started and `deployer` exited with code 0 | Completes the keyset handshake with the Executor, then polls the chain for requests |
+| `subgraph-node` | `chain` started and both `subgraph-postgres` and `subgraph-ipfs` healthy | Indexes on-chain events |
+| `subgraph-deployer` | `subgraph-node` healthy and `deployer` exited with code 0 | Reads contract addresses, generates the manifest, deploys the subgraph, then exits |
+| `authorityservice` | `manager` started and both `deployer` and `subgraph-deployer` exited with code 0 | Connects to the subgraph and serves the compliance report API |
 
-The `executor` is the component that runs all WASM modules and holds all encryption keys. The `manager` will not begin processing requests until the keyset handshake with the `executor` succeeds. If the stack appears to be running but no requests are being processed, check `executor` logs first.
+In a second terminal, run these commands from `vela-starterkit/dockerfiles`.
 
-The stack is fully ready when `executor`, `manager`, and `authorityservice` are all healthy. This typically takes 30 to 60 seconds after `docker compose up`.
+```bash
+docker compose ps --all
+docker compose logs manager
+```
+
+Before submitting requests, verify that the stack is ready.
+
+- `deployer` and `subgraph-deployer` both exited with code 0.
+- `subgraph-postgres`, `subgraph-ipfs` and `subgraph-node` are healthy.
+- `chain`, `executor`, `manager` and `authorityservice` are running. These services have no Compose health checks.
+- The Manager logs confirm that the keyset handshake with the Executor completed. The Manager needs this handshake to process requests.
 
 ## Connecting MetaMask
 
@@ -75,7 +90,7 @@ To interact with the local chain from a browser wallet:
 | Chain ID | `31337` |
 | Currency | ETH |
 
-Anvil pre-funds a set of default accounts with 1000 ETH each. Their private keys are printed in the `chain` service logs on startup.
+Anvil pre-funds its default accounts. On a fresh Vela v0.4.0 chain, Account #0 starts with 10,000 test ETH before deployment costs. The `chain` service prints the default private keys on startup. Use these keys only on your local chain.
 
 ## Data Persistence and Volume Management
 
@@ -86,7 +101,7 @@ All state is persisted across restarts in Docker named volumes.
 | `vela-skit-chain-data` | Foundry Anvil blockchain data (block history, state) |
 | `vela-skit-manager-data` | Manager's LevelDB database (encrypted application state, WASM bytecode, keyset recovery data) |
 | `vela-skit-deploy-data` | Deployed contract addresses shared across all services |
-| `vela-skit-shared-data` | Shared directory written by the Manager and read by the Authority Service. A named volume is required here because the default image declares an anonymous per-container volume, which would be invisible to other containers. |
+| `vela-skit-shared-data` | The Authority Service saves uploaded WASM files in `/shared-data/artifacts/blobs`. The Manager reads them during deployment. Both services must mount the same volume at `/shared-data`. |
 | `vela-skit-manager-reports` | Compliance reports stored by the Manager |
 | `vela-skit-logs` | Centralized log files from all services |
 | `vela-skit-subgraph-postgres` | Graph Node PostgreSQL database |
