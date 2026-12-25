@@ -300,63 +300,120 @@ ETH is always available. An ERC-20 deposit requires the token to be allowed by b
 
 > **Local Anvil:** The Starter Kit does not predeploy ERC-20 tokens. For this example, deploy a mock token with six decimals and fund the depositing account with at least 100 test tokens. The local allowlist administrator must call `addAllowedToken(tokenAddress)` on the processor's `TokenAllowlist`. The wallet's `--allowed-tokens` flag only configures the payment app.
 
-**1. Register the token in `wallet.conf`:**
+**1. Set up the recipient's wallet**
+
+Keep using `wallet/` as Alice (Anvil Account #0, the depositor). Run the rest of this example in one Bash session from that directory. Define `run_nova` for your platform so the wallet always reads `wallet.conf` in the current directory.
+
+<Tabs>
+<TabItem value="docker" label="Docker (Mac / Windows)">
+
+```bash
+run_nova() {
+  docker run --rm --platform linux/amd64 -v "$(pwd):/wallet" -w /wallet \
+    ubuntu:22.04 /wallet/novaw-linux "$@"
+}
+```
+
+</TabItem>
+<TabItem value="linux" label="Linux (native)">
+
+```bash
+run_nova() {
+  ./novaw-linux "$@"
+}
+```
+
+</TabItem>
+</Tabs>
+
+Create a fresh directory for Bob from the template. Copying Alice's `wallet.conf` would give Bob the same keys and address.
+
+```bash
+umask 077
+mkdir ../bob &&
+  cp novaw-linux ../bob/ &&
+  cp wallet.conf.template ../bob/wallet.conf &&
+  (cd ../bob && run_nova generatekeys)
+```
+
+In `../bob/wallet.conf`, use the same service URLs and contract addresses as Alice in Step 2. Set `keyP521` to Bob's new `P521` output. For `keySecp256k1`, use the prefunded Anvil Account #1 key from the local `chain` startup logs without the `0x` prefix. The generated `secp` key has no funds. Keep these keys local and leave Bob's `ApplicationID` blank for now.
+
+Check that the two addresses are distinct. Both accounts need public ETH for gas and fees.
+
+```bash
+run_nova getaddress
+BOB_ADDRESS=$(cd ../bob && run_nova getaddress)
+printf 'Bob: %s\n' "$BOB_ADDRESS"
+```
+
+**2. Deploy once and register both wallets**
+
+Add the same test token to **both** `wallet.conf` files.
 
 ```ini
 token.USDC.address=<your-token-contract-address>
 token.USDC.decimals=6
 ```
 
-**2. Deploy with the `--allowed-tokens` flag:**
-
-Use the `USDC` symbol registered in step 1. Both `--allowed-tokens` and `--token` accept a registered symbol or its contract address. Even when using an address, each participating wallet needs the token's address and decimals in `wallet.conf`.
+Deploy from Alice's wallet only. Both `--allowed-tokens` and `--token` accept a registered symbol or its contract address. Each wallet needs the token's address and decimals in its configuration either way.
 
 ```bash
-./novaw-linux deployapp \
+run_nova deployapp \
   --wasm ./payment_app.wasm \
   --allowed-tokens USDC \
   --max-value-fee "100 wei"
 ```
 
-Use the new `ApplicationID` in both wallets and run `registeruser` for each user in this app. Each wallet needs public ETH for gas and fees.
-
-**3. Approve, then deposit:**
-
-Before each deposit, check the token allowance for `ProcessorEndpoint` as the spender. If it is insufficient, use the token contract's `approve` function from the depositing account. For 100 USDC with six decimals, the required allowance is `100000000` base units. The wallet command takes the amount in USDC.
+Confirm deployment as in Step 4. Copy only the new `ApplicationID` from Alice's `wallet.conf` to `../bob/wallet.conf`. This is a different app from the ETH example. Register each wallet in the new app.
 
 ```bash
-# After approving on-chain, deposit as normal with --token
-./novaw-linux deposit --amount 100 --token USDC
+run_nova registeruser
+(cd ../bob && run_nova registeruser)
 ```
 
-**4. Transfer, withdraw and claim:**
+Wait for `Public key registered successfully` from both wallets. Nova v0.3.0 can print an error and still exit with code 0.
 
-From the depositing wallet, send 50 USDC to the registered recipient. Replace `0xRecipient` with the recipient's address.
+**3. Approve, then deposit**
+
+Before each deposit, check Alice's token allowance for `ProcessorEndpoint` as the spender. If it is insufficient, use the token contract's `approve` function from Alice's account. For 100 USDC with six decimals, the required allowance is `100000000` base units. The wallet command takes the amount in USDC.
 
 ```bash
-./novaw-linux privatetransfer --to 0xRecipient --amount 50 --token USDC
+run_nova deposit --amount 100 --token USDC
 ```
 
-Switch to the recipient's wallet. In this example, the same wallet withdraws and claims the 50 USDC. If you choose a different `--to` address, switch to its wallet before running `claimpendingpayments --token USDC`. Any unused fee goes to the pending ETH balance of the wallet that submitted the withdrawal.
+**4. Transfer, withdraw and claim**
+
+After Alice's deposit succeeds, send 50 USDC to Bob.
 
 ```bash
-./novaw-linux withdraw --to 0xRecipient --amount 50 --token USDC
-./novaw-linux claimpendingpayments --token USDC
+run_nova privatetransfer --to "$BOB_ADDRESS" --amount 50 --token USDC
+```
+
+Once the transfer completes, Bob can withdraw the 50 USDC to his own address. Wait for the withdrawal to succeed before claiming. If you choose a different `--to` address, use the wallet controlling that address for `claimpendingpayments --token USDC`. Any unused fee goes to the pending ETH balance of the wallet that submitted the withdrawal.
+
+```bash
+(cd ../bob && run_nova withdraw --to "$BOB_ADDRESS" --amount 50 --token USDC)
+(cd ../bob && run_nova claimpendingpayments --token USDC)
 ```
 
 ## Invoice IDs
 
 Private transfers support an optional `--invoice-id` flag. The limit is 100 UTF-8 bytes. For example, 100 ASCII letters fit, while some characters take more than one byte.
 
-Return to the wallet that deposited 100 USDC in the [ERC-20 example](#erc-20-tokens). Keep the same `ApplicationID`. The sender has 50 USDC left and the recipient has withdrawn the first 50 USDC. Send 1 USDC to the same recipient with an invoice ID.
+Continue in the same shell and app as the [ERC-20 example](#erc-20-tokens). Alice has 50 USDC left and Bob has withdrawn the first 50 USDC. Send 1 USDC from Alice to Bob with an invoice ID.
 
 ```bash
-./novaw-linux privatetransfer \
-  --to 0xRecipient --amount 1 --token USDC \
+run_nova privatetransfer \
+  --to "$BOB_ADDRESS" --amount 1 --token USDC \
   --invoice-id "INV-2026-001"
 ```
 
-After the transfer completes, run `./novaw-linux getprivatebalance --token USDC` in each wallet. The sender's private balance should be 49 USDC and the recipient's should be 1 USDC.
+After the transfer completes, verify that Alice's private balance is 49 USDC and Bob's is 1 USDC.
+
+```bash
+run_nova getprivatebalance --token USDC
+(cd ../bob && run_nova getprivatebalance --token USDC)
+```
 
 When you include an invoice ID, the WASM app publishes a hash of it on-chain alongside the transfer. The hash is computed from the invoice ID, sender address, token, amount, and recipient. It is public and verifiable by anyone, but it reveals nothing about the transfer details themselves. Any third party can use it as a proof of payment without needing access to your private account data.
 
