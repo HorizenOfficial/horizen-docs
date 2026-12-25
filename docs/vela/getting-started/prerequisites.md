@@ -36,7 +36,9 @@ You can skip this if you only want to run the pre-built `payment_app.wasm` from 
 
 ### Go (building Nova from source)
 
-The Nova v0.3.0 [wallet](https://github.com/HorizenOfficial/vela-nova/blob/v0.3.0/wallet/go.mod) and [payment app](https://github.com/HorizenOfficial/vela-nova/blob/v0.3.0/runtime/wasm-go/go.mod) require Go 1.24.0 or later. Both modules specify the Go 1.24.3 toolchain. If you use the released wallet and WASM files, you can skip both Go and TinyGo.
+For Vela v0.4.0, you can use the prebuilt wallet and WASM file from [Nova v0.3.0](https://github.com/HorizenOfficial/vela-nova/releases/tag/v0.3.0) without installing Go or TinyGo.
+
+To build from source, check out [Nova revision `b4aefc9`](https://github.com/HorizenOfficial/vela-nova/tree/b4aefc99bddffd46168ac8410f48d0ab6f1ac84a). Its [wallet](https://github.com/HorizenOfficial/vela-nova/blob/b4aefc99bddffd46168ac8410f48d0ab6f1ac84a/wallet/go.mod) and [payment app](https://github.com/HorizenOfficial/vela-nova/blob/b4aefc99bddffd46168ac8410f48d0ab6f1ac84a/runtime/wasm-go/go.mod) require Go 1.24.0 or later and specify the Go 1.24.3 toolchain. Both depend on Vela v0.4.0, which avoids the [checksum mismatch](https://github.com/HorizenOfficial/vela/issues/173#issuecomment-7842891930) that can occur when Go downloads Vela v0.3.0 directly from GitHub.
 
 ### Node.js v18+ (optional)
 
