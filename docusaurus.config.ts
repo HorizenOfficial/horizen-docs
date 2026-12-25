@@ -67,7 +67,7 @@ const config: Config = {
         ],
       },
     ],
-    [
+    !algoliaConfig && [
       '@easyops-cn/docusaurus-search-local',
       {
         hashed: true,
