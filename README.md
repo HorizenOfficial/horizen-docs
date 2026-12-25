@@ -87,4 +87,4 @@ npm run build
 node scripts/check-markdown.mjs
 ```
 
-The build generates `llms.txt` and `llms-full.txt` in `build/` and copies the curated `public/llms-ctx.txt` into that directory. The final check verifies that all three files and every Markdown page listed in `llms.txt` exist and contain text. It runs locally without fetching any URLs.
+The build generates `llms.txt` and `llms-full.txt` in `build/` and copies the curated `public/llms-ctx.txt` into that directory. The final check verifies that all three files and every Markdown page listed in `llms.txt` exist and contain text. It also checks the site origin and published routes against the metadata in `.docusaurus/`. Run it after the build, keeping that directory alongside `build/`. The check makes no network requests.
