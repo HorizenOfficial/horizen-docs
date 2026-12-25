@@ -84,6 +84,32 @@ SubgraphURL=http://localhost:8000/subgraphs/name/hcce
 </TabItem>
 </Tabs>
 
+### Wallet commands for tokens and reports
+
+The [ERC-20](#erc-20-tokens) and [compliance report](#compliance-reports) examples use the same Bash function. Define `run_nova` for your platform in the shell where you'll run those commands. It reads `wallet.conf` from the current directory.
+
+<Tabs>
+<TabItem value="docker" label="Docker (Mac / Windows)">
+
+```bash
+run_nova() {
+  docker run --rm --platform linux/amd64 -v "$(pwd):/wallet" -w /wallet \
+    ubuntu:22.04 /wallet/novaw-linux "$@"
+}
+```
+
+</TabItem>
+<TabItem value="linux" label="Linux (native)">
+
+```bash
+run_nova() {
+  ./novaw-linux "$@"
+}
+```
+
+</TabItem>
+</Tabs>
+
 ## Step 3: Set Your Keys
 
 You need two keys: a secp256k1 key for signing on-chain transactions, and a P-521 key for private communication with the TEE.
@@ -302,29 +328,7 @@ ETH is always available. An ERC-20 deposit requires the token to be allowed by b
 
 **1. Set up the recipient's wallet**
 
-Keep using `wallet/` as Alice (Anvil Account #0, the depositor). Run the rest of this example in one Bash session from that directory. Define `run_nova` for your platform so the wallet always reads `wallet.conf` in the current directory.
-
-<Tabs>
-<TabItem value="docker" label="Docker (Mac / Windows)">
-
-```bash
-run_nova() {
-  docker run --rm --platform linux/amd64 -v "$(pwd):/wallet" -w /wallet \
-    ubuntu:22.04 /wallet/novaw-linux "$@"
-}
-```
-
-</TabItem>
-<TabItem value="linux" label="Linux (native)">
-
-```bash
-run_nova() {
-  ./novaw-linux "$@"
-}
-```
-
-</TabItem>
-</Tabs>
+Keep using `wallet/` as Alice (Anvil Account #0, the depositor). Run this example in the Bash session where you [defined `run_nova`](#wallet-commands-for-tokens-and-reports).
 
 Create a fresh directory for Bob from the template. Copying Alice's `wallet.conf` would give Bob the same keys and address.
 
@@ -422,11 +426,13 @@ When you include an invoice ID, the WASM app publishes a hash of it on-chain alo
 
 Use a wallet registered in this application and [authorized to request reports](../introduction.md#regulatory-compliance-and-authorization). Registration alone does not grant this permission.
 
+From that wallet's directory, use [`run_nova` from Step 2](#wallet-commands-for-tokens-and-reports) for Docker or native Linux. You can skip the ERC-20 example. With Docker, the current directory is mounted at `/wallet`, so both download options below save the file on the host.
+
 ```bash
-./novaw-linux requestreport --report-type balances
+run_nova requestreport --report-type balances
 ```
 
-Nova's default `balances` report includes **all accounts in the application**. For one address, use `requestreport --report-type tx_history --address 0xAddress` with the actual address. This report includes current balances and retained transactions involving that address, including counterparties.
+Nova's default `balances` report includes **all accounts in the application**. For one address, use `run_nova requestreport --report-type tx_history --address 0xAddress` with the actual address. This report includes current balances and retained transactions involving that address, including counterparties.
 
 Nova v0.3.0 keeps the last 50 transactions across the entire application. It filters those records by address and then by the optional `--from-timestamp` and `--to-timestamp` bounds, both inclusive Unix seconds. If other users made the last 50 transactions, your report can show an empty history alongside a nonzero balance. Changing `PrivateBalanceScanDepth` only affects the wallet's event scan and cannot restore older transactions in a report.
 
@@ -434,11 +440,11 @@ Copy the full `Report id` from the successful request, including the application
 
 **Decrypted JSON (default)**
 
-`downloadreport` decrypts the report before writing it. Keep the resulting file private.
+`downloadreport` decrypts the report before writing it. In `report.json`, look under `reportData` for the Nova report. The fields `applicationId`, `requestId` and `authority` identify the application, request and auditor. Keep this file private.
 
 ```bash
 REPORT_ID='<applicationID>_<hex>'
-./novaw-linux downloadreport --report-id "$REPORT_ID" --dest report.json
+run_nova downloadreport --report-id "$REPORT_ID" --dest report.json
 ```
 
 **Encrypted file**
@@ -447,8 +453,8 @@ To keep the file encrypted, pass `--decrypt=false`. When you need to read it, `d
 
 ```bash
 REPORT_ID='<applicationID>_<hex>'
-./novaw-linux downloadreport --report-id "$REPORT_ID" --decrypt=false --dest report.enc.json
-./novaw-linux decryptreport --path report.enc.json
+run_nova downloadreport --report-id "$REPORT_ID" --decrypt=false --dest report.enc.json
+run_nova decryptreport --path report.enc.json
 ```
 
 ## Full Command Reference
