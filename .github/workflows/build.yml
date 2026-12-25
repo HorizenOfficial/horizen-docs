@@ -36,5 +36,11 @@ jobs:
       - name: Install dependencies
         run: npm ci --ignore-scripts
 
+      - name: Check TypeScript
+        run: npm run typecheck
+
       - name: Build
         run: npm run build
+
+      - name: Check published Markdown
+        run: node scripts/check-markdown.mjs
