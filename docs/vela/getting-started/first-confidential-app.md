@@ -348,11 +348,15 @@ Switch to the recipient's wallet. In this example, the same wallet withdraws and
 
 Private transfers support an optional `--invoice-id` flag. The limit is 100 UTF-8 bytes. For example, 100 ASCII letters fit, while some characters take more than one byte.
 
+Return to the wallet that deposited 100 USDC in the [ERC-20 example](#erc-20-tokens). Keep the same `ApplicationID`. The sender has 50 USDC left and the recipient has withdrawn the first 50 USDC. Send 1 USDC to the same recipient with an invoice ID.
+
 ```bash
 ./novaw-linux privatetransfer \
-  --to 0xRecipient --amount "0.5 ETH" \
+  --to 0xRecipient --amount 1 --token USDC \
   --invoice-id "INV-2026-001"
 ```
+
+After the transfer completes, run `./novaw-linux getprivatebalance --token USDC` in each wallet. The sender's private balance should be 49 USDC and the recipient's should be 1 USDC.
 
 When you include an invoice ID, the WASM app publishes a hash of it on-chain alongside the transfer. The hash is computed from the invoice ID, sender address, token, amount, and recipient. It is public and verifiable by anyone, but it reveals nothing about the transfer details themselves. Any third party can use it as a proof of payment without needing access to your private account data.
 
